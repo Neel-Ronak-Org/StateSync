@@ -1,83 +1,80 @@
 # StateSync
 
-Ask a business question in plain English. StateSync answers it from your company's database, its documents,
-or both, cites where every figure came from, and shows each step it took.
+Ask a question in plain English and get an answer from your company's database, its documents, or both, with the
+source of each part.
 
-**Example:** "Which company had the highest revenue in fiscal 2022, and how does it describe its e-commerce
-strategy in its 10-K?"
+![An answer that used the database and a document. Small numbers in the text match the list of sources below it.](docs/screenshot.png)
 
-1. **Route:** a typed decision model (Jev) decides the question needs both sources.
-2. **Database:** it writes and runs a read-only SQL query, which answers "Walmart".
-3. **Documents:** it searches Walmart's filings, lets Jev re-rank the passages and reads the best 8.
-4. **Answer:** it writes one answer citing the SQL and the filing pages, checks every figure against the data,
-   and shows the whole path in the **Pipeline Inspector**.
+To answer the question in the picture, StateSync
 
-## How it is built
+1. decides that it needs both the database and the documents,
+2. writes a read-only SQL query, which gives Walmart,
+3. searches Walmart's annual reports for the second half of the question, and
+4. writes one answer with numbered sources, and looks up each figure in the query's result or on the cited pages.
 
-| Part | What it does |
-|---|---|
-| Web app | React + TypeScript: chat, charts, the Pipeline Inspector |
-| Orchestrator | Python + LangGraph: routing, the SQL agent, document search, the answer writer. Holds the model keys but **no database password** |
-| MCP tool server | The **only** service that can reach a database, and only through read-only logins and a SQL safety gate |
-| Postgres + pgvector | StateSync's own data: workspaces, conversations, documents and their vectors |
-| Ollama | The local embedding model (mxbai-embed-large) |
-| Parser | Turns uploaded files into text, isolated with no network and no secrets |
-
-All six run as Docker services. The design, step by step, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Every answer can be opened step by step in the app: what was searched, what was found, the SQL, and the time each
+step took.
 
 ## Run it
 
+You need Docker, a key for a [language model host](https://cheaperinference.com) and, better, one for
+[Jev](https://opencode.ai/zen), the small model that picks the source of each question.
+
 ```bash
-docker compose up -d          # about a minute until every service is healthy
-docker compose ps             # every line should say (healthy)
-open http://localhost:3000    # sign in with the token in secrets/api_token_dev
+cp .env.example .env          # then fill in the first three lines
+docker compose up --build     # a few minutes the first time
 ```
 
-First time on a new machine? Create the files in `secrets/` (see [secrets/README.md](secrets/README.md)),
-run `bash scripts/migrate.sh`, then `docker compose exec ollama ollama pull mxbai-embed-large`.
+Open http://localhost:3000 and sign in with the password you chose. The demo is already there: yearly figures of ten US
+companies in a database, and 19 of their annual reports. [Questions to try, and how to add your own data](docs/GUIDE.md).
 
-Stop with `docker compose stop`. Never run `docker compose down -v`: it deletes the database and the
-document vectors.
+## How well it works
 
-## Use it with your own data
+40 questions with known answers, asked through the running app and checked by code:
 
-1. **Data sources → Databases:** add a Postgres database with a read-only login. StateSync checks that the
-   login cannot write.
-2. **Data sources → Documents:** upload PDFs, text or Markdown. Each file is searchable once it says `ready`.
-3. **Workspaces → New workspace:** pick the database and document folders, optionally let the AI draft
-   table notes, then approve.
-4. **Ask.**
+| Answers right | Expected page cited | Source chosen right | Median wait |
+|---|---|---|---|
+| 39 of 40 | 19 of 21 | 40 of 40 | 3.3 s |
 
-## Research paper
+Questions that need both sources take about 8 seconds. Forty questions show that a change broke something, not that it
+made things slightly better. What was wrong, earlier scores and how to run it: [evals](evals/README.md).
 
-StateSync is the test bed for:
+## How it is built
 
-> N. P. Jaiswal, R. D. Ramanathan, E. J. Joy, H. D. Vankayalapati. *Evaluating a Typed Decision Model on the
-> Decisions of a Database-and-Documents AI Assistant.* Accepted, to appear.
-
-The paper tests whether a typed decision model (Jev) can replace extra LLM calls for four of the assistant's
-decisions, on held-out data with baselines fixed in advance. Main findings:
-
-- **Finding the right page:** re-ranking a cross-encoder's top 25 passages with Jev put the right page first
-  53.3% of the time, against 43.7%.
-- **Routing:** one four-way Jev question routed 88.3% of questions exactly right, against 84.4% for an LLM
-  router (not a significant difference).
-- **Missing data:** Jev told intact schemas from ones missing the needed columns with AUROC 0.969.
-- **Wrong SQL:** Jev flagged wrong answers about as well as existing methods, but not better.
-
-The paper's source is at the
-[`pre-rebuild-2027-01-02`](https://github.com/Neel-Ronak-Org/StateSync/tree/pre-rebuild-2027-01-02/paper) tag,
-and the experiment scripts and results are at the
-[`research-archive`](https://github.com/Neel-Ronak-Org/StateSync/tree/research-archive/research) tag.
-
-## More
-
-| Document | For |
+| | |
 |---|---|
-| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Using the app |
-| [docs/DEMO.md](docs/DEMO.md) | The demo, click by click |
+| `web/` | The app: React and TypeScript |
+| `backend/` | Everything that happens to a question: Python and FastAPI. Start at [`pipeline/run.py`](backend/statesync/pipeline/run.py) |
+| `parser/` | Turns uploaded files into text. It runs on its own, because an uploaded PDF is the riskiest input there is |
+| `demo/`, `evals/` | The demo data, and the 40 questions |
 
-**Tests:** `python -m pytest tests/ -q` for Python, and `cd web && npm run test:unit` for the web app.
+StateSync keeps its own data in Postgres, with the pgvector extension for searching documents by meaning. The choices
+behind it, and what each one costs, are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-**Limits:** Postgres databases only. PDF, text and Markdown documents only, with no OCR. English only.
-Vector search suits tens of thousands of passages, not millions.
+```bash
+cd backend && uv run pytest                          # needs Docker, for a real Postgres
+cd web && npm install && npm run test:unit           # and: npm run test:e2e
+```
+
+**Limits:** Postgres databases only. PDF, text and Markdown files, without reading scanned pages. English. One company
+per installation: everyone who has the password sees the same workspaces and conversations.
+
+## The paper
+
+An earlier version of StateSync was the test bed for:
+
+> N. P. Jaiswal, R. D. Ramanathan, E. J. Joy, H. D. Vankayalapati. *Evaluating a Typed Decision Model on the Decisions
+> of a Database-and-Documents AI Assistant.* Accepted, to appear.
+
+It tests whether Jev can take over four of the assistant's decisions from a language model:
+
+- **Finding the right page:** Jev put it first 53.3% of the time, against 43.7% for the order it was given.
+- **Choosing the source:** right for 88.3% of questions, against 84.4% for a language model, which is not a significant
+  difference.
+- **Noticing missing data:** it told complete databases from ones that lack the needed columns with an AUROC of 0.969.
+- **Spotting wrong SQL:** about as good as existing methods, not better.
+
+That is why Jev chooses the source and ranks passages here, and does not judge SQL. The version the paper describes,
+with the paper's source, is at the tag
+[`pre-rebuild-2027-01-02`](https://github.com/Neel-Ronak-Org/StateSync/tree/pre-rebuild-2027-01-02), and the experiments
+are at [`research-archive`](https://github.com/Neel-Ronak-Org/StateSync/tree/research-archive/research).
