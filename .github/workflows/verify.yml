@@ -62,8 +62,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: The whole stack builds and starts
+      - name: The whole stack builds and starts, with the demo in it
         run: |
           printf 'APP_PASSWORD=ci\nLLM_API_KEY=ci\n' > .env
           docker compose up --build --detach --wait --wait-timeout 300
-          curl --fail --silent http://localhost:3000/api/health
+          curl="curl --fail --silent --show-error --cookie-jar jar --cookie jar --header X-StateSync:1"
+          $curl --json '{"password": "ci"}' http://localhost:3000/api/session
+          $curl http://localhost:3000/api/workspaces | grep '"SEC filings"'

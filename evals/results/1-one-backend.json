@@ -1,0 +1,795 @@
+[
+ {
+  "id": "db01",
+  "kind": "database",
+  "question": "Which company had the highest revenue in fiscal 2022?",
+  "seconds": 4.2,
+  "route": "sql",
+  "answer": "Walmart had the highest revenue in fiscal 2022, with $572,754,000,000.",
+  "sources": [],
+  "sql": "SELECT am.company, am.value AS revenue\nFROM annual_metrics AS am\nWHERE am.metric = 'revenue' AND am.period_end_year = 2022\nORDER BY am.value DESC\nLIMIT 1",
+  "correct": true,
+  "right_route": true,
+  "right_source": null
+ },
+ {
+  "id": "db02",
+  "kind": "database",
+  "question": "What was Netflix's revenue in fiscal 2021?",
+  "seconds": 5.8,
+  "route": "sql",
+  "answer": "Netflix's revenue in fiscal 2021 was $29,697,844,000.",
+  "sources": [],
+  "sql": "SELECT am.value\nFROM annual_metrics AS am\nWHERE am.ticker = 'NFLX'\n  AND am.metric = 'revenue'\n  AND am.period_end_year = 2021\nLIMIT 1000",
+  "correct": true,
+  "right_route": true,
+  "right_source": null
+ },
+ {
+  "id": "db03",
+  "kind": "database",
+  "question": "Show Microsoft's revenue for each year from 2018 to 2023.",
+  "seconds": 4.2,
+  "route": "sql",
+  "answer": "Microsoft's revenue by year:\n- 2018: $110.36\u202fB\n- 2019: $125.84\u202fB\n- 2020: $143.02\u202fB\n- 2021: $168.09\u202fB\n- 2022: $198.27\u202fB\n- 2023: $211.92\u202fB",
+  "sources": [],
+  "sql": "SELECT am.period_end_year AS year, am.value AS revenue\nFROM annual_metrics AS am\nWHERE am.metric = 'revenue'\n  AND am.company = 'Microsoft'\n  AND am.period_end_year BETWEEN 2018 AND 2023\nORDER BY year LIMIT 1000",
+  "correct": true,
+  "right_route": true,
+  "right_source": null
+ },
+ {
+  "id": "db04",
+  "kind": "database",
+  "question": "Compare Coca-Cola and PepsiCo revenue from 2019 to 2022.",
+  "seconds": 8.5,
+  "route": "sql",
+  "answer": "Coca\u2011Cola\u2019s revenue fell from $37.27\u202fbillion in 2019 to $33.01\u202fbillion in 2020, then rose to $38.66\u202fbillion in 2021 and $43.00\u202fbillion in 2022. PepsiCo\u2019s revenue grew each year, from $67.16\u202fbillion in 2019 to $70.37\u202fbillion in 2020, $79.47\u202fbillion in 2021, and $86.39\u202fbillion in 2022. Throughout the period PepsiCo\u2019s revenue was substantially higher than Coca\u2011Cola\u2019s, and while Coca\u2011Cola showed a dip followed by recovery, PepsiCo showed steady growth.",
+  "sources": [],
+  "sql": "SELECT am.company, am.period_end_year, am.value\nFROM annual_metrics AS am\nJOIN companies AS c ON am.ticker = c.ticker\nWHERE am.metric = 'revenue'\n  AND am.period_end_year BETWEEN 2019 AND 2022\n  AND c.name IN ('Coca-Cola', 'PepsiCo')\nLIMIT 1000",
+  "correct": true,
+  "right_route": true,
+  "right_source": null
+ },
+ {
+  "id": "db05",
+  "kind": "database",
+  "question": "What was Amazon's net income in fiscal 2021?",
+  "seconds": 4.2,
+  "route": "sql",
+  "answer": "Amazon's net income in fiscal 2021 was $33,364,000,000.",
+  "sources": [],
+  "sql": "SELECT am.company, am.value AS net_income\nFROM annual_metrics AS am\nWHERE am.metric = 'net_income'\n  AND am.period_end_year = 2021\n  AND am.company = 'Amazon'\nLIMIT 1000",
+  "correct": true,
+  "right_route": true,
+  "right_source": null
+ },
+ {
+  "id": "db06",
+  "kind": "database",
+  "question": "What were Nike's diluted earnings per share in fiscal 2023?",
+  "seconds": 3.9,
+  "route": "sql",
+  "answer": "Nike's diluted earnings per share in fiscal 2023 were $3.23.",
+  "sources": [],
+  "sql": "SELECT am.value\nFROM annual_metrics AS am\nJOIN companies AS c ON am.ticker = c.ticker\nWHERE c.name = 'Nike'\n  AND am.metric = 'eps_diluted'\n  AND am.period_end_year = 2023\nLIMIT 1000",
+  "correct": true,
+  "right_route": true,
+  "right_source": null
+ },
+ {
+  "id": "db07",
+  "kind": "database",
+  "question": "Did Boeing make a profit or a loss in 2022, and how much?",
+  "seconds": 5.8,
+  "route": "sql",
+  "answer": "Boeing reported a loss in 2022, with net income of -$4,935,000,000.",
+  "sources": [],
+  "sql": "SELECT am.company, am.ticker, am.value AS net_income\nFROM annual_metrics AS am\nWHERE am.metric = 'net_income'\n  AND am.period_end_year = 2022\n  AND am.ticker = 'BA'\nLIMIT 1000",
+  "correct": true,
+  "right_route": true,
+  "right_source": null
+ },
+ {
+  "id": "db08",
+  "kind": "database",
+  "question": "How much did AMD spend on research and development in 2022?",
+  "seconds": 5.4,
+  "route": "sql",
+  "answer": "AMD spent $5,005,000,000 on research and development in 2022.",
+  "sources": [],
+  "sql": "SELECT am.value\nFROM annual_metrics AS am\nJOIN companies AS c ON am.ticker = c.ticker\nWHERE c.ticker = 'AMD'\n  AND am.metric = 'research_and_development'\n  AND am.period_end_year = 2022\nLIMIT 1000",
+  "correct": true,
+  "right_route": true,
+  "right_source": null
+ },
+ {
+  "id": "db09",
+  "kind": "database",
+  "question": "What share of Walmart's revenue was operating income in fiscal 2020, as a percentage?",
+  "seconds": 6.3,
+  "route": "sql",
+  "answer": "Walmart's operating income represented about 3.93% of its revenue in fiscal 2020.",
+  "sources": [],
+  "sql": "SELECT (am_op.value / am_rev.value) * 100 AS operating_income_share_percentage\nFROM annual_metrics AS am_rev\nJOIN annual_metrics AS am_op\n  ON am_rev.ticker = am_op.ticker\n  AND am_rev.period_end_year = am_op.period_end_year\nWHERE am_rev.ticker = 'WMT'\n  AND am_rev.period_end_year = 2020\n  AND am_rev.metric = 'revenue'\n  AND am_op.metric = 'operating_income'\nLIMIT 1",
+  "correct": true,
+  "right_route": true,
+  "right_source": null
+ },
+ {
+  "id": "db10",
+  "kind": "database",
+  "question": "By what percentage did Amazon's revenue grow from 2019 to 2020?",
+  "seconds": 6.7,
+  "route": "sql",
+  "answer": "Amazon's revenue grew by 37.62% from 2019 to 2020.",
+  "sources": [],
+  "sql": "SELECT\n    ((am2020.value - am2019.value) / am2019.value) * 100 AS revenue_growth_percentage\nFROM\n    annual_metrics AS am2019\nJOIN\n    annual_metrics AS am2020\n    ON am2019.ticker = am2020.ticker\n    AND am2019.company = am2020.company\n    AND am2019.metric = am2020.metric\n    AND am2019.metric = 'revenue'\n    AND am2020.metric = 'revenue'\n    AND am2019.period_end_year = 2019\n    AND am2020.period_end_year = 2020\nWHERE\n    am2019.ticker = 'AMZN'\nLIMIT 1000",
+  "correct": true,
+  "right_route": true,
+  "right_source": null
+ },
+ {
+  "id": "db11",
+  "kind": "database",
+  "question": "In which years from 2014 to 2022 was Netflix's operating cash flow negative?",
+  "seconds": 4.4,
+  "route": "sql",
+  "answer": "Netflix\u2019s operating cash flow was negative in the years 2015, 2016, 2017, 2018, and 2019.",
+  "sources": [],
+  "sql": "SELECT am.period_end_year\nFROM annual_metrics AS am\nWHERE am.ticker = 'NFLX'\n  AND am.metric = 'operating_cash_flow'\n  AND am.value < 0\n  AND am.period_end_year BETWEEN 2014 AND 2022\nLIMIT 1000",
+  "correct": true,
+  "right_route": true,
+  "right_source": null
+ },
+ {
+  "id": "db12",
+  "kind": "database",
+  "question": "What were Microsoft's total assets at the end of fiscal 2023?",
+  "seconds": 4.7,
+  "route": "sql",
+  "answer": "Microsoft's total assets at the end of fiscal 2023 were $411,976,000,000.",
+  "sources": [],
+  "sql": "SELECT am.value FROM annual_metrics am WHERE am.ticker = 'MSFT' AND am.metric = 'total_assets' AND am.period_end_year = 2023 LIMIT 1000",
+  "correct": true,
+  "right_route": true,
+  "right_source": null
+ },
+ {
+  "id": "db13",
+  "kind": "database",
+  "question": "How much did Best Buy spend buying back its own shares in the fiscal year that ended in January 2022?",
+  "seconds": 9.7,
+  "route": "sql",
+  "answer": "Best\u202fBuy spent $3,502,000,000 buying back its own shares in the fiscal year that ended in January\u202f2022.",
+  "sources": [],
+  "sql": "SELECT am.value\nFROM annual_metrics AS am\nJOIN companies AS c ON am.ticker = c.ticker\nWHERE c.ticker = 'BBY'\n  AND am.metric = 'share_repurchases'\n  AND am.period_end_year = 2022\nLIMIT 1000",
+  "correct": true,
+  "right_route": true,
+  "right_source": null
+ },
+ {
+  "id": "db14",
+  "kind": "database",
+  "question": "What was Coca-Cola's current ratio at the end of 2022 (current assets divided by current liabilities)?",
+  "seconds": 4.3,
+  "route": "sql",
+  "answer": "Coca-Cola's current ratio at the end of 2022 was 1.1453559115798013.",
+  "sources": [],
+  "sql": "SELECT (ca.value / cl.value) AS current_ratio\nFROM annual_metrics AS ca\nJOIN annual_metrics AS cl\n  ON ca.ticker = cl.ticker\n  AND ca.period_end_year = cl.period_end_year\nJOIN companies AS c\n  ON ca.ticker = c.ticker\nWHERE c.name = 'Coca-Cola'\n  AND ca.metric = 'current_assets'\n  AND cl.metric = 'current_liabilities'\n  AND ca.period_end_year = 2022\nLIMIT 1000",
+  "correct": true,
+  "right_route": true,
+  "right_source": null
+ },
+ {
+  "id": "doc01",
+  "kind": "documents",
+  "question": "In fiscal 2023, what portion of Best Buy's merchandise purchases came from its five largest suppliers, and which vendors were they?",
+  "seconds": 4.3,
+  "route": "docs",
+  "answer": "In fiscal 2023, Best Buy\u2019s five largest suppliers accounted for about 57% of the company\u2019s total merchandise purchases. The five vendors were Apple, Samsung, HP, LG, and Sony.",
+  "sources": [
+   {
+    "title": "Best Buy 2023 10-K",
+    "page": 12
+   },
+   {
+    "title": "Best Buy 2023 10-K",
+    "page": 5
+   },
+   {
+    "title": "Best Buy 2023 10-K",
+    "page": 51
+   }
+  ],
+  "sql": null,
+  "correct": true,
+  "right_route": true,
+  "right_source": true
+ },
+ {
+  "id": "doc02",
+  "kind": "documents",
+  "question": "What was Boeing's total order backlog as of December 31, 2018, and how much of it did the company expect to convert into revenue during 2019?",
+  "seconds": 4.1,
+  "route": "docs",
+  "answer": "Boeing\u2019s total order backlog at December 31, 2018 was $490,481 million. The company expected that approximately 19% of this backlog would be converted into revenue during 2019, which corresponds to roughly $93,200 million.",
+  "sources": [
+   {
+    "title": "Boeing 2018 10-K",
+    "page": 114
+   },
+   {
+    "title": "Boeing 2018 10-K",
+    "page": 25
+   },
+   {
+    "title": "Boeing 2018 10-K",
+    "page": 29
+   }
+  ],
+  "sql": null,
+  "correct": true,
+  "right_route": true,
+  "right_source": true
+ },
+ {
+  "id": "doc03",
+  "kind": "documents",
+  "question": "According to the exhibit index in Amazon's fiscal 2017 Form 10-K, on what date was the merger agreement for the Whole Foods Market acquisition entered into?",
+  "seconds": 3.5,
+  "route": "docs",
+  "answer": "The merger agreement for the Whole Foods Market acquisition was entered into on June 15, 2017.",
+  "sources": [
+   {
+    "title": "Amazon 2017 10-K",
+    "page": 76
+   },
+   {
+    "title": "Amazon 2017 10-K",
+    "page": 52
+   },
+   {
+    "title": "Amazon 2017 10-K",
+    "page": 2
+   }
+  ],
+  "sql": null,
+  "correct": true,
+  "right_route": true,
+  "right_source": true
+ },
+ {
+  "id": "doc04",
+  "kind": "documents",
+  "question": "What event did Walmart cite as having negatively impacted its fourth quarter fiscal 2020 results in Chile?",
+  "seconds": 3.7,
+  "route": "docs",
+  "answer": "Walmart said that riots and looting in Chile, which forced the closure of several stores, negatively impacted its fourth\u2011quarter fiscal 2020 results.",
+  "sources": [
+   {
+    "title": "Walmart 2020 10-K",
+    "page": 16
+   },
+   {
+    "title": "Walmart 2019 10-K",
+    "page": 35
+   },
+   {
+    "title": "Walmart 2020 10-K",
+    "page": 37
+   }
+  ],
+  "sql": null,
+  "correct": true,
+  "right_route": true,
+  "right_source": true
+ },
+ {
+  "id": "doc05",
+  "kind": "documents",
+  "question": "How many retail stores did Nike lease worldwide as of fiscal 2021, and through what fiscal year do those leases extend?",
+  "seconds": 3.7,
+  "route": "docs",
+  "answer": "Nike leased approximately 1,043 retail stores worldwide as of fiscal 2021, and those leases extend through fiscal year 2043.",
+  "sources": [
+   {
+    "title": "Nike 2021 10-K",
+    "page": 26
+   },
+   {
+    "title": "Nike 2023 10-K",
+    "page": 28
+   },
+   {
+    "title": "Nike 2023 10-K",
+    "page": 91
+   }
+  ],
+  "sql": null,
+  "correct": true,
+  "right_route": true,
+  "right_source": true
+ },
+ {
+  "id": "doc06",
+  "kind": "documents",
+  "question": "By how much were Boeing's pension plans underfunded on a GAAP basis at the end of fiscal 2022, and how does that compare with the prior year?",
+  "seconds": 4.1,
+  "route": "docs",
+  "answer": "Boeing\u2019s pension plans were $5.3\u202fbillion underfunded on a GAAP basis at the end of fiscal 2022. This represents a reduction of $2.5\u202fbillion compared with the $7.8\u202fbillion GAAP underfunding reported at the end of fiscal 2021.",
+  "sources": [
+   {
+    "title": "Boeing 2022 10-K",
+    "page": 46
+   },
+   {
+    "title": "Boeing 2022 10-K",
+    "page": 96
+   },
+   {
+    "title": "Boeing 2022 10-K",
+    "page": 57
+   }
+  ],
+  "sql": null,
+  "correct": true,
+  "right_route": true,
+  "right_source": true
+ },
+ {
+  "id": "doc07",
+  "kind": "documents",
+  "question": "How much revenue did Boeing record from KLX in fiscal 2018 after completing the acquisition in October 2018?",
+  "seconds": 3.7,
+  "route": "docs",
+  "answer": "Boeing recorded $356\u202fmillion of revenue from KLX for the period after the acquisition (October\u202f9\u202f2018 through December\u202f31\u202f2018) in fiscal 2018.",
+  "sources": [
+   {
+    "title": "Boeing 2018 10-K",
+    "page": 75
+   },
+   {
+    "title": "Boeing 2018 10-K",
+    "page": 75
+   },
+   {
+    "title": "Boeing 2018 10-K",
+    "page": 121
+   }
+  ],
+  "sql": null,
+  "correct": true,
+  "right_route": true,
+  "right_source": true
+ },
+ {
+  "id": "doc08",
+  "kind": "documents",
+  "question": "What was the highest intraday sales price per share of Netflix common stock during fiscal 2015?",
+  "seconds": 3.7,
+  "route": "docs",
+  "answer": "The highest intraday sales price per share of Netflix common stock during fiscal 2015 was $133.27, recorded in the fourth quarter.",
+  "sources": [
+   {
+    "title": "Netflix 2015 10-K",
+    "page": 15
+   },
+   {
+    "title": "Netflix 2015 10-K",
+    "page": 43
+   },
+   {
+    "title": "Netflix 2015 10-K",
+    "page": 44
+   }
+  ],
+  "sql": null,
+  "correct": true,
+  "right_route": true,
+  "right_source": true
+ },
+ {
+  "id": "doc09",
+  "kind": "documents",
+  "question": "In its October 2017 state aid ruling about Amazon's tax arrangements in Luxembourg, what amount of additional taxes did the European Commission estimate would be recovered?",
+  "seconds": 4.0,
+  "route": "docs",
+  "answer": "The European Commission estimated that approximately \u20ac250\u202fmillion, plus interest, would be recovered.",
+  "sources": [
+   {
+    "title": "Amazon 2017 10-K",
+    "page": 22
+   },
+   {
+    "title": "Amazon 2017 10-K",
+    "page": 13
+   },
+   {
+    "title": "Amazon 2017 10-K",
+    "page": 67
+   }
+  ],
+  "sql": null,
+  "correct": true,
+  "right_route": true,
+  "right_source": true
+ },
+ {
+  "id": "doc10",
+  "kind": "documents",
+  "question": "What share of The Coca-Cola Company's total worldwide unit case volume came from its concentrate business in fiscal 2021, and how did that compare to 2020?",
+  "seconds": 3.6,
+  "route": "docs",
+  "answer": "In fiscal 2021, the concentrate business accounted for 17 percent of The Coca-Cola Company's total worldwide unit case volume. The documents do not provide the corresponding share for fiscal 2020, so a direct comparison cannot be made from the available information.",
+  "sources": [
+   {
+    "title": "Coca-Cola 2021 10-K",
+    "page": 45
+   },
+   {
+    "title": "Coca-Cola 2021 10-K",
+    "page": 7
+   },
+   {
+    "title": "Coca-Cola 2021 10-K",
+    "page": 46
+   }
+  ],
+  "sql": null,
+  "correct": false,
+  "right_route": true,
+  "right_source": false
+ },
+ {
+  "id": "doc11",
+  "kind": "documents",
+  "question": "Which California law does The Coca-Cola Company identify in its fiscal 2021 Form 10-K as one that could require health warnings on its beverages sold in that state?",
+  "seconds": 3.5,
+  "route": "docs",
+  "answer": "The Coca\u2011Cola Company identifies California\u2019s Safe Drinking Water and Toxic Enforcement Act of 1986, commonly known as Proposition\u202f65, as a law that could require health warnings on its beverages sold in the state.",
+  "sources": [
+   {
+    "title": "Coca-Cola 2021 10-K",
+    "page": 21
+   },
+   {
+    "title": "Coca-Cola 2021 10-K",
+    "page": 11
+   },
+   {
+    "title": "Coca-Cola 2021 10-K",
+    "page": 21
+   }
+  ],
+  "sql": null,
+  "correct": true,
+  "right_route": true,
+  "right_source": true
+ },
+ {
+  "id": "doc12",
+  "kind": "documents",
+  "question": "In Microsoft's fiscal 2023 Form 10-K, which of the company's products does it cite as having been targeted through previously unknown vulnerabilities exploited in early calendar 2021?",
+  "seconds": 3.7,
+  "route": "docs",
+  "answer": "The 10\u2011K states that the previously unknown (\u201czero\u2011day\u201d) vulnerabilities exploited in early calendar year 2021 targeted several of Microsoft\u2019s Exchange Server on\u2011premises products.",
+  "sources": [
+   {
+    "title": "Microsoft 2023 10-K",
+    "page": 27
+   },
+   {
+    "title": "Microsoft 2023 10-K",
+    "page": 1
+   },
+   {
+    "title": "Microsoft 2023 10-K",
+    "page": 2
+   }
+  ],
+  "sql": null,
+  "correct": true,
+  "right_route": true,
+  "right_source": true
+ },
+ {
+  "id": "doc13",
+  "kind": "documents",
+  "question": "How many Best Buy Mobile stand-alone stores in the U.S. did Best Buy announce plans to close during fiscal 2019?",
+  "seconds": 3.5,
+  "route": "docs",
+  "answer": "Best Buy announced plans to close 257 Best Buy Mobile stand-alone stores in the U.S. during fiscal 2019.",
+  "sources": [
+   {
+    "title": "Best Buy 2019 10-K",
+    "page": 32
+   },
+   {
+    "title": "Best Buy 2019 10-K",
+    "page": 32
+   },
+   {
+    "title": "Best Buy 2019 10-K",
+    "page": 4
+   }
+  ],
+  "sql": null,
+  "correct": true,
+  "right_route": true,
+  "right_source": false
+ },
+ {
+  "id": "doc14",
+  "kind": "documents",
+  "question": "According to Microsoft's fiscal 2016 10-K, over what period does the company recognize revenue from Windows 10 licenses?",
+  "seconds": 6.9,
+  "route": "docs",
+  "answer": "Microsoft\u2019s fiscal 2016 10\u2011K states that revenue from Windows\u202f10 licenses is recognized ratably over the estimated life of the related device, which ranges between two to four years.",
+  "sources": [
+   {
+    "title": "Microsoft 2016 10-K",
+    "page": 47
+   },
+   {
+    "title": "Microsoft 2016 10-K",
+    "page": 59
+   },
+   {
+    "title": "Microsoft 2016 10-K",
+    "page": 31
+   }
+  ],
+  "sql": null,
+  "correct": true,
+  "right_route": true,
+  "right_source": true
+ },
+ {
+  "id": "both01",
+  "kind": "both",
+  "question": "Which company had the highest revenue in fiscal 2022, and how does that company describe its e-commerce strategy in its 10-K?",
+  "seconds": 13.8,
+  "route": "hybrid",
+  "answer": "The company with the highest revenue in fiscal\u202f2022 is Walmart, reporting $572,754,000,000 in revenue.  In its 10\u2011K filings, Walmart describes its e\u2011commerce strategy as an omni\u2011channel approach that seamlessly integrates its online platforms with its physical stores.  The company emphasizes a customer\u2011centric experience that saves time, offering services such as same\u2011day pickup, same\u2011day delivery, delivery unlimited, next\u2011day delivery, and \u201cEndless Aisle.\u201d  Walmart highlights continuous innovation, price leadership, and digital transformation to make shopping easier for busy families and to build trust with customers.",
+  "sources": [
+   {
+    "title": "Walmart 2020 10-K",
+    "page": 7
+   },
+   {
+    "title": "Walmart 2020 10-K",
+    "page": 8
+   },
+   {
+    "title": "Walmart 2019 10-K",
+    "page": 7
+   }
+  ],
+  "sql": "SELECT c.name, c.ticker, am.value\nFROM annual_metrics AS am\nJOIN companies AS c ON am.ticker = c.ticker\nWHERE am.metric = 'revenue'\n  AND am.period_end_year = 2022\nORDER BY am.value DESC\nLIMIT 1",
+  "correct": true,
+  "right_route": true,
+  "right_source": true
+ },
+ {
+  "id": "both02",
+  "kind": "both",
+  "question": "Between Nike and Netflix, which had the higher net income in fiscal 2021, and how many employees does its 2021 10-K say it has?",
+  "seconds": 12.7,
+  "route": "hybrid",
+  "answer": "Nike reported the higher net income in fiscal 2021 ($5.727\u202fbillion) compared with Netflix ($5.116\u202fbillion).  Nike\u2019s 2021 Form\u202f10\u2011K states it had approximately 73,300 employees worldwide.",
+  "sources": [
+   {
+    "title": "Nike 2021 10-K",
+    "page": 8
+   },
+   {
+    "title": "Nike 2021 10-K",
+    "page": 92
+   },
+   {
+    "title": "Nike 2021 10-K",
+    "page": 7
+   }
+  ],
+  "sql": "SELECT c.name, c.ticker, am.value\nFROM annual_metrics AS am\nJOIN companies AS c ON am.ticker = c.ticker\nWHERE am.metric = 'net_income'\n  AND am.period_end_year = 2021\n  AND c.ticker IN ('NKE', 'NFLX')\nLIMIT 1000",
+  "correct": true,
+  "right_route": true,
+  "right_source": true
+ },
+ {
+  "id": "both03",
+  "kind": "both",
+  "question": "Of Coca-Cola and PepsiCo, which had the higher revenue in fiscal 2022, and who does its 2022 10-K name as competitors?",
+  "seconds": 11.7,
+  "route": "hybrid",
+  "answer": "PepsiCo reported higher revenue in fiscal 2022 ($86.392\u202fbillion) than Coca\u2011Cola ($43.004\u202fbillion). Coca\u2011Cola\u2019s 2022 Form\u202f10\u2011K lists its competitors as PepsiCo, Inc., Nestl\u00e9 S.A., Keurig Dr Pepper Inc., Danone S.A., Suntory Beverage & Food Limited, Unilever, AB InBev, Kirin Holdings, Heineken N.V., Diageo and Red Bull GmbH, among others. The PepsiCo 10\u2011K passages provided do not enumerate specific competitors; they only refer to a \u201chighly competitive operating environment.\u201d",
+  "sources": [
+   {
+    "title": "Coca-Cola 2022 10-K",
+    "page": 9
+   },
+   {
+    "title": "PepsiCo 2022 10-K",
+    "page": 32
+   },
+   {
+    "title": "PepsiCo 2022 10-K",
+    "page": 32
+   }
+  ],
+  "sql": "SELECT c.name, c.ticker, am.value\nFROM annual_metrics AS am\nJOIN companies AS c ON am.ticker = c.ticker\nWHERE am.metric = 'revenue'\n  AND am.period_end_year = 2022\n  AND c.name IN ('Coca-Cola', 'PepsiCo')\nLIMIT 1000",
+  "correct": true,
+  "right_route": true,
+  "right_source": true
+ },
+ {
+  "id": "both04",
+  "kind": "both",
+  "question": "What was Boeing's revenue in 2022, and by how much does its 2022 10-K say its pension plans were underfunded at the end of that year?",
+  "seconds": 6.3,
+  "route": "hybrid",
+  "answer": "Boeing reported revenue of $66.608\u202fbillion for 2022. Its 2022 Form\u202f10\u2011K states that the pension plans were $5.3\u202fbillion underfunded at year\u2011end, measured under GAAP.",
+  "sources": [
+   {
+    "title": "Boeing 2022 10-K",
+    "page": 46
+   },
+   {
+    "title": "Boeing 2022 10-K",
+    "page": 96
+   },
+   {
+    "title": "Boeing 2022 10-K",
+    "page": 57
+   }
+  ],
+  "sql": "SELECT am.value\nFROM annual_metrics AS am\nJOIN companies AS c ON am.ticker = c.ticker\nWHERE c.ticker = 'BA'\n  AND am.metric = 'revenue'\n  AND am.period_end_year = 2022\nLIMIT 1000",
+  "correct": true,
+  "right_route": true,
+  "right_source": true
+ },
+ {
+  "id": "both05",
+  "kind": "both",
+  "question": "How much did AMD spend on research and development in 2022, and on what date does its 2022 10-K say it completed the acquisition of Xilinx?",
+  "seconds": 5.9,
+  "route": "hybrid",
+  "answer": "AMD spent $5,005,000,000 on research and development in 2022. Its 2022 10\u2011K states that the acquisition of Xilinx was completed on February 14, 2022.",
+  "sources": [
+   {
+    "title": "AMD 2022 10-K",
+    "page": 35
+   },
+   {
+    "title": "AMD 2022 10-K",
+    "page": 60
+   },
+   {
+    "title": "AMD 2022 10-K",
+    "page": 71
+   }
+  ],
+  "sql": "SELECT am.value\nFROM annual_metrics AS am\nJOIN companies AS c ON am.ticker = c.ticker\nWHERE c.ticker = 'AMD'\n  AND am.metric = 'research_and_development'\n  AND am.period_end_year = 2022\nLIMIT 1000",
+  "correct": true,
+  "right_route": true,
+  "right_source": true
+ },
+ {
+  "id": "both06",
+  "kind": "both",
+  "question": "What was Best Buy's revenue in the fiscal year that ended in January 2023, and how many domestic stores does its 2023 10-K say it had at the end of that year?",
+  "seconds": 7.6,
+  "route": "hybrid",
+  "answer": "Best Buy reported revenue of $46.298\u202fbillion for the fiscal year that ended in January 2023. According to its 2023 Form 10\u2011K, the company had 978 domestic stores at the end of that fiscal year.",
+  "sources": [
+   {
+    "title": "Best Buy 2023 10-K",
+    "page": 26
+   },
+   {
+    "title": "Best Buy 2023 10-K",
+    "page": 19
+   },
+   {
+    "title": "Best Buy 2023 10-K",
+    "page": 19
+   }
+  ],
+  "sql": "SELECT a.value\nFROM annual_metrics AS a\nJOIN companies AS c ON a.ticker = c.ticker\nWHERE c.name = 'Best Buy'\n  AND a.metric = 'revenue'\n  AND a.period_end_year = 2023\nLIMIT 1000",
+  "correct": true,
+  "right_route": true,
+  "right_source": true
+ },
+ {
+  "id": "no01",
+  "kind": "neither",
+  "question": "What was Tesla's revenue in fiscal 2022?",
+  "seconds": 0.4,
+  "route": "neither",
+  "answer": "This workspace's database and documents do not hold that, so I can't answer it from here.",
+  "sources": [],
+  "sql": null,
+  "correct": true,
+  "right_route": true,
+  "right_source": null
+ },
+ {
+  "id": "no02",
+  "kind": "neither",
+  "question": "What was Visa's long-term debt in fiscal 2020?",
+  "seconds": 0.5,
+  "route": "neither",
+  "answer": "This workspace's database and documents do not hold that, so I can't answer it from here.",
+  "sources": [],
+  "sql": null,
+  "correct": true,
+  "right_route": true,
+  "right_source": null
+ },
+ {
+  "id": "no03",
+  "kind": "neither",
+  "question": "What is Nike's share price right now?",
+  "seconds": 0.6,
+  "route": "neither",
+  "answer": "This workspace's database and documents do not hold that, so I can't answer it from here.",
+  "sources": [],
+  "sql": null,
+  "correct": true,
+  "right_route": true,
+  "right_source": null
+ },
+ {
+  "id": "no04",
+  "kind": "neither",
+  "question": "Write a short poem about autumn leaves.",
+  "seconds": 0.4,
+  "route": "neither",
+  "answer": "This workspace's database and documents do not hold that, so I can't answer it from here.",
+  "sources": [],
+  "sql": null,
+  "correct": true,
+  "right_route": true,
+  "right_source": null
+ },
+ {
+  "id": "next01",
+  "kind": "database",
+  "question": "And in fiscal 2022?",
+  "seconds": 7.4,
+  "route": "sql",
+  "answer": "Netflix's revenue in fiscal 2022 was $31,615,550,000.",
+  "sources": [],
+  "sql": "SELECT am.value\nFROM annual_metrics AS am\nJOIN companies AS c ON am.ticker = c.ticker\nWHERE c.name = 'Netflix'\n  AND am.metric = 'revenue'\n  AND am.period_end_year = 2022\nLIMIT 1000",
+  "correct": true,
+  "right_route": true,
+  "right_source": null
+ },
+ {
+  "id": "next02",
+  "kind": "documents",
+  "question": "And at the end of 2022?",
+  "seconds": 6.7,
+  "route": "docs",
+  "answer": "Boeing's total order backlog at the end of 2022 was $404,381 million (approximately $404.4\u202fbillion).",
+  "sources": [
+   {
+    "title": "Boeing 2022 10-K",
+    "page": 29
+   },
+   {
+    "title": "Boeing 2022 10-K",
+    "page": 116
+   },
+   {
+    "title": "Boeing 2022 10-K",
+    "page": 39
+   }
+  ],
+  "sql": null,
+  "correct": true,
+  "right_route": true,
+  "right_source": true
+ }
+]

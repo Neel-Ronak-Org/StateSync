@@ -32,6 +32,9 @@ JEV_URL = _env("JEV_URL", "https://opencode.ai/zen/v1/systemone")
 JEV_API_KEY = _env("JEV_API_KEY")
 JEV_MODEL = _env("JEV_MODEL", "jev-1.13")
 
+# The demo's documents. If this file is there, a new StateSync is filled with the demo (demo.py).
+DEMO_FILINGS = Path(_env("DEMO_FILINGS", "/demo/filings.jsonl.gz"))
+
 
 @lru_cache
 def secret_key() -> bytes:
