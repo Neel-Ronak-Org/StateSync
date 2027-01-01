@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 PRINCIPALS_FILE_ENV = "STATESYNC_PRINCIPALS_FILE"
 PRINCIPALS_FILE_DEFAULT = "/run/secrets/api_principals"
 
-_SHA256_HEX_LEN = 64  # noqa: literals — protocol constant: SHA-256 hex digest length
+_SHA256_HEX_LEN = 64  # protocol constant: SHA-256 hex digest length
 _HEX_CHARS = frozenset("0123456789abcdef")
 _REQUIRED_PRINCIPAL_KEYS = frozenset({"principal_id", "tenant_id", "token_sha256"})
 
@@ -128,7 +128,7 @@ def load_principals() -> dict[str, Principal]:
             )
 
         norm_hash = token_hash.strip().lower()
-        if len(norm_hash) != _SHA256_HEX_LEN or not all(c in _HEX_CHARS for c in norm_hash):  # noqa: literals
+        if len(norm_hash) != _SHA256_HEX_LEN or not all(c in _HEX_CHARS for c in norm_hash):
             raise RuntimeError(
                 f"Principals entry at index {idx} (principal_id={pid}) has "
                 "token_sha256 that is not 64 lowercase hex characters."
@@ -208,7 +208,7 @@ def authenticate(authorization_header: str | None) -> Principal:
         raise AuthError("Missing or empty Authorization header.")
 
     parts = authorization_header.strip().split(" ", 1)
-    if len(parts) != 2 or parts[0].lower() != "bearer" or not parts[1].strip():  # noqa: literals
+    if len(parts) != 2 or parts[0].lower() != "bearer" or not parts[1].strip():
         raise AuthError("Invalid Authorization header format. Expected 'Bearer <token>'.")
 
     token = parts[1].strip()

@@ -46,11 +46,11 @@ from tile_render import error_status
 
 logger = logging.getLogger(__name__)
 
-HTTP_ACCEPTED = 202   # noqa: literals - HTTP status code
-HTTP_TOO_LARGE = 413  # noqa: literals - HTTP status code
-HTTP_UNSUPPORTED = 415  # noqa: literals - HTTP status code
-HTTP_UNPROCESSABLE = 422  # noqa: literals - HTTP status code
-_BYTES_PER_MB = 1024 * 1024  # noqa: literals - unit conversion for the size message (MiB, as the browser)
+HTTP_ACCEPTED = 202   # HTTP status code
+HTTP_TOO_LARGE = 413  # HTTP status code
+HTTP_UNSUPPORTED = 415  # HTTP status code
+HTTP_UNPROCESSABLE = 422  # HTTP status code
+_BYTES_PER_MB = 1024 * 1024  # unit conversion for the size message (MiB, as the browser)
 _UNSUPPORTED_MESSAGE = "Only PDF, plain-text and Markdown files are supported."
 _PARSER_DOWN_MESSAGE = "The document parser is not available."
 
@@ -66,7 +66,7 @@ class ConnectionRequest(BaseModel):
 
     name: str
     host: str
-    port: int = 5432  # noqa: literals - Postgres's standard port, the form's default
+    port: int = 5432  # Postgres's standard port, the form's default
     dbname: str
     username: str
     password: str
@@ -206,10 +206,10 @@ def register_library_routes(app: Any, require_principal: Any, audit: Any) -> Non
             payload = parsed.json()
         except ValueError:
             payload = {}
-        if parsed.status_code >= 500 or not isinstance(payload, dict):  # noqa: literals - HTTP status class
+        if parsed.status_code >= 500 or not isinstance(payload, dict):  # HTTP status class
             await _audit_error(principal, request, route_path, f"library:upload folder={folder_id} parser_error")
             raise HTTPException(status_code=503, detail=_PARSER_DOWN_MESSAGE)
-        if parsed.status_code != 200 or not payload.get("ok"):  # noqa: literals - HTTP status code
+        if parsed.status_code != 200 or not payload.get("ok"):  # HTTP status code
             await _audit_error(principal, request, route_path,
                                f"library:upload folder={folder_id} {payload.get('error') or 'rejected'}")
             raise HTTPException(status_code=HTTP_UNPROCESSABLE,

@@ -27,7 +27,6 @@ sys.path.insert(0, str(REPO_ROOT / "parser"))
 
 import server  # noqa: E402
 
-PDF = REPO_ROOT / "fixtures" / "documents" / "supplier_agreement_S001.pdf"
 
 
 def test_clean_drops_nul_and_control_characters_but_keeps_lines():
@@ -85,11 +84,11 @@ def test_garbage_is_unreadable_not_a_crash():
 
 def test_a_real_pdf_is_parsed_in_the_limited_child_or_not_at_all():
     pytest.importorskip("pypdf")
-    outcome = server.parse_pdf_isolated(PDF.read_bytes())
+    outcome = server.parse_pdf_isolated(_text_pdf())
     if sys.platform.startswith("linux"):
         assert outcome["ok"] is True
         assert outcome["pages"][0]["page"] == 1
-        assert "Supplier Agreement" in outcome["pages"][0]["text"]
+        assert "Seller Handbook" in outcome["pages"][0]["text"]
     else:
         # macOS refuses the address-space limit: the parser must fail closed, quickly.
         assert outcome == {"ok": False, "error": "limits_unavailable",

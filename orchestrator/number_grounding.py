@@ -31,8 +31,8 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-_SCALE = {"k": 1e3, "thousand": 1e3, "m": 1e6, "mn": 1e6, "million": 1e6, "b": 1e9, "bn": 1e9,  # noqa: literals - unit words, not settings
-          "billion": 1e9, "lakh": 1e5, "lakhs": 1e5, "crore": 1e7, "crores": 1e7}  # noqa: literals - unit words, not settings
+_SCALE = {"k": 1e3, "thousand": 1e3, "m": 1e6, "mn": 1e6, "million": 1e6, "b": 1e9, "bn": 1e9,  # unit words, not settings
+          "billion": 1e9, "lakh": 1e5, "lakhs": 1e5, "crore": 1e7, "crores": 1e7}  # unit words, not settings
 
 # A number not glued to letters or digits on its left (so S001 and 2026-09 parts are skipped),
 # optionally followed by a scale word and/or a percent sign.
@@ -64,7 +64,7 @@ class Mention:
 
 def _tolerance(num: str, scale: float) -> float:
     decimals = len(num.split(".", 1)[1]) if "." in num else 0
-    return 0.5 * (10 ** -decimals) * scale  # noqa: literals - half a unit of the last digit
+    return 0.5 * (10 ** -decimals) * scale  # half a unit of the last digit
 
 
 _DASHES = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u2212": "-"})
@@ -114,15 +114,15 @@ def _numeric(value: Any) -> float | None:
 def _close(mention: Mention, candidate: float) -> bool:
     targets = [candidate]
     if mention.percent:
-        targets.append(candidate * 100)          # noqa: literals - a fraction written as a percent
-    return any(abs(abs(mention.value) - abs(t)) <= mention.tolerance + 1e-9 * max(1.0, abs(t)) for t in targets)  # noqa: literals - float comparison slack
+        targets.append(candidate * 100)          # a fraction written as a percent
+    return any(abs(abs(mention.value) - abs(t)) <= mention.tolerance + 1e-9 * max(1.0, abs(t)) for t in targets)  # float comparison slack
 
 
 def _aggregates(rows: list[dict], columns: list[str]) -> list[tuple[str, str, float]]:
     found: list[tuple[str, str, float]] = [("count", "rows", float(len(rows)))]
     for column in columns:
         values = [v for v in (_numeric(r.get(column)) for r in rows) if v is not None]
-        if len(values) < 2:  # noqa: literals - one value is already a cell
+        if len(values) < 2:  # one value is already a cell
             continue
         found += [("sum", column, sum(values)), ("avg", column, sum(values) / len(values)),
                   ("min", column, min(values)), ("max", column, max(values))]

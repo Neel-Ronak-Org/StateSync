@@ -70,9 +70,9 @@ _ACTIONS = frozenset({
 _FINISH_STATUSES = frozenset({"ready", "failed"})
 _CHUNK_KINDS = frozenset({"text", "table"})  # migration 027: chunks_kind_ck
 _DEFAULT_CHUNK_KIND = "text"
-_SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")  # noqa: literals - a SHA-256 digest is 64 hex characters
-_ERROR_MAX_CHARS = 300  # noqa: literals - a stored error message is truncated for display
-_ID_HEX_CHARS = 16  # noqa: literals - length of the random part of a generated id
+_SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")  # a SHA-256 digest is 64 hex characters
+_ERROR_MAX_CHARS = 300  # a stored error message is truncated for display
+_ID_HEX_CHARS = 16  # length of the random part of a generated id
 _STALE_MESSAGE = "Processing stopped before finishing."
 
 
@@ -513,7 +513,7 @@ def _connection_fields(name, host, port, dbname, username, password, sslmode) ->
         return f"{', '.join(missing)} must not be blank."
     if any(ch.isspace() or ch in "/@?#" for ch in fields["host"]):
         return "host must be a host name or address only (no spaces, slashes or @)."
-    if not _is_int(port) or not 1 <= port <= 65535:  # noqa: literals - the TCP port range
+    if not _is_int(port) or not 1 <= port <= 65535:  # the TCP port range
         return "port must be a whole number from 1 to 65535."
     if not isinstance(password, str) or not password or len(password) > int(cfg.connections.password_max_chars):
         return "password must not be blank."

@@ -75,7 +75,7 @@ from pglast.visitors import Visitor
 logger = logging.getLogger(__name__)
 
 # Same convergence step history.append_turn uses to fit rows under a byte cap.
-_BYTE_FIT_DROP_FRACTION: float = 0.10  # noqa: literals - algorithmic convergence step, not configuration
+_BYTE_FIT_DROP_FRACTION: float = 0.10  # algorithmic convergence step, not configuration
 
 _ACTIONS = frozenset({"pin", "list", "get", "refresh", "replace", "update", "confirm", "unpin"})
 _NEEDS_TILE_ID = _ACTIONS - {"pin", "list"}

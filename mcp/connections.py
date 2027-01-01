@@ -329,12 +329,12 @@ def _schema_refs(sql: str) -> list[tuple[str, int]]:
 
         def visit_ColumnRef(self, ancestors, node):  # noqa: N802 - pglast visitor naming
             fields = node.fields or ()
-            if len(fields) >= 3 and hasattr(fields[0], "sval"):  # noqa: literals - schema.table.column
+            if len(fields) >= 3 and hasattr(fields[0], "sval"):  # schema.table.column
                 refs.append((fields[0].sval, node.location))
 
         def visit_FuncCall(self, ancestors, node):  # noqa: N802 - pglast visitor naming
             names = node.funcname or ()
-            if len(names) >= 2 and is_token(getattr(names[0], "sval", None)):  # noqa: literals - schema.function
+            if len(names) >= 2 and is_token(getattr(names[0], "sval", None)):  # schema.function
                 refs.append((_FUNCTION_MARK + names[0].sval, node.location))
 
     collector = _Collector()

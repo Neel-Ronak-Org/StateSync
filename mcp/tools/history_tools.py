@@ -43,7 +43,7 @@ BUILD_SESSION_PREFIX = "build-"
 SETUP_SESSION_PREFIX = "setup-"
 
 # Algorithmic convergence parameters for byte-budget fitting (not settings).
-_BYTE_FIT_DROP_FRACTION: float = 0.10  # noqa: literals - algorithmic convergence step, not configuration
+_BYTE_FIT_DROP_FRACTION: float = 0.10  # algorithmic convergence step, not configuration
 
 
 # NOTE on principal_id parameter passing:

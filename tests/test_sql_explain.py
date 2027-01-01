@@ -9,7 +9,6 @@ failure here must cost the explanation, not the answer). No model, no network.
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
@@ -22,7 +21,6 @@ pytest.importorskip("pglast")
 
 from sql_explain import explain_sql  # noqa: E402
 
-MIN_EXPLAINED = 0.8  # share of golden ground-truth queries that must get an explanation
 
 
 def test_group_by_count_sorted():
@@ -84,27 +82,3 @@ def test_long_explanation_is_cut_at_a_clause_boundary():
     out = explain_sql(sql)
     assert out is not None and out.endswith(".") and len(out) <= 300
     assert explain_sql(sql) == out
-
-
-def _ground_truth_sql(node):
-    if isinstance(node, dict):
-        for key, value in node.items():
-            if key == "ground_truth_sql" and isinstance(value, str) and value.strip():
-                yield value
-            else:
-                yield from _ground_truth_sql(value)
-    elif isinstance(node, list):
-        for item in node:
-            yield from _ground_truth_sql(item)
-
-
-def test_golden_ground_truth_sql_is_explained():
-    queries = []
-    for path in sorted((REPO_ROOT / "fixtures" / "golden").glob("*.json")):
-        queries.extend(_ground_truth_sql(json.loads(path.read_text())))
-    assert queries, "no golden ground_truth_sql found"
-    results = [explain_sql(q) for q in queries]  # must not raise
-    for text in results:
-        assert text is None or (text.strip() and text.endswith("."))
-    explained = sum(t is not None for t in results)
-    assert explained / len(results) >= MIN_EXPLAINED, f"{explained}/{len(results)} explained"

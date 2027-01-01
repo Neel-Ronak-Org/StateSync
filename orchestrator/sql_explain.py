@@ -32,9 +32,9 @@ except ImportError:  # pragma: no cover -- dependency is pinned in pyproject.tom
     _PGLAST_AVAILABLE = False
     Visitor = object  # type: ignore[assignment,misc]
 
-MAX_CHARS = 300          # noqa: literals - display length of one explanation, not a tunable
-MAX_LISTED = 3           # noqa: literals - columns/tables named before "and N more"
-MAX_IN_VALUES = 5        # noqa: literals - IN-list values named before "and N more"
+MAX_CHARS = 300          # display length of one explanation, not a tunable
+MAX_LISTED = 3           # columns/tables named before "and N more"
+MAX_IN_VALUES = 5        # IN-list values named before "and N more"
 
 _CALCULATED = "a calculated value"
 _OTHER = "other conditions"
@@ -263,7 +263,7 @@ def _condition(p: Any) -> str | None:
         return f"{col} matches {value}"
     if p.kind == A_Expr_Kind.AEXPR_BETWEEN:
         bounds = [_const(v) for v in p.rexpr] if isinstance(p.rexpr, tuple) else []
-        if len(bounds) != 2 or None in bounds:  # noqa: literals - BETWEEN has exactly two bounds
+        if len(bounds) != 2 or None in bounds:  # BETWEEN has exactly two bounds
             return None
         return f"{col} between {bounds[0]} and {bounds[1]}"
     return None

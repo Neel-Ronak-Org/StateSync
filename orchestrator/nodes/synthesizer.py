@@ -370,7 +370,7 @@ async def synthesizer_node(state_dict: dict[str, Any]) -> dict[str, Any]:
     elif executed_sql:
         if sql_rows:
             rows_preview = sql_rows[:cfg.sql.synthesizer_preview_rows]
-            rows_text = json.dumps(rows_preview, indent=2, default=str)  # noqa: literals — JSON display indent
+            rows_text = json.dumps(rows_preview, indent=2, default=str)  # JSON display indent
             chartable = is_chartable(sql_rows, sql_columns)
             chart_hint = (
                 f"A chart IS appropriate for this result "
@@ -438,7 +438,7 @@ async def synthesizer_node(state_dict: dict[str, Any]) -> dict[str, Any]:
                 logger.warning(
                     "Synthesizer returned non-JSON for query_id=%s; treating as "
                     "plain text. Response began: %r",
-                    query_id, result.text[:200],  # noqa: literals — log truncation width
+                    query_id, result.text[:200],  # log truncation width
                 )
                 parsed = {
                     "answer_text": _strip_json_fences(result.text)[:cfg.sql.answer_max_chars],
