@@ -254,11 +254,17 @@ def similarity(a: str, b: str) -> float:
     return len(first & second) / len(first | second) if first and second else 0.0
 
 
+async def what_is_known(workspace_id: str) -> dict[tuple[str, str], dict]:
+    """For every table and column (column "" is the table): the approved note, if any, and a few values it holds."""
+    rows = await fetch_all("SELECT table_name, column_name, CASE WHEN approved THEN description END AS note, "
+                           "COALESCE(sample_values, '[]') AS values FROM notes WHERE workspace_id = %s",
+                           (workspace_id,))
+    return {(row["table_name"], row["column_name"]): row for row in rows}
+
+
 async def knowledge(workspace_id: str, question: str) -> dict[str, Any]:
-    """The approved knowledge that helps with this question: every note, the definitions of terms it mentions, the
-    most similar examples, and the SQL of an example that asks exactly the same (`exact_sql`)."""
-    described = await fetch_all("SELECT table_name, column_name, description FROM notes WHERE workspace_id = %s "
-                                "AND approved ORDER BY table_name, column_name", (workspace_id,))
+    """The approved knowledge that helps with this question: the definitions of terms it mentions, the most similar
+    examples, and the SQL of an example that asks exactly the same (`exact_sql`)."""
     terms = await fetch_all("SELECT term, definition FROM definitions WHERE workspace_id = %s AND approved",
                             (workspace_id,))
     approved = await fetch_all("SELECT question, question_norm, sql_text FROM examples WHERE workspace_id = %s",
@@ -266,7 +272,6 @@ async def knowledge(workspace_id: str, question: str) -> dict[str, Any]:
     asked = normalize(question)
     ranked = sorted(((similarity(question, e["question"]), e) for e in approved), key=lambda pair: -pair[0])
     return {
-        "notes": described,
         "definitions": [t for t in terms if f" {normalize(t['term'])} " in f" {asked} "][:DEFINITIONS_SHOWN],
         "examples": [e for score, e in ranked if score >= SIMILAR_MIN][:SIMILAR_MAX],
         "exact_sql": next((e["sql_text"] for e in approved if e["question_norm"] == asked), None),

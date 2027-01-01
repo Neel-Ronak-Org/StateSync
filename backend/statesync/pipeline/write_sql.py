@@ -2,10 +2,11 @@
 Answering from the database: write one SELECT, run it, and if it fails say why and try again.
 
 - A question the owner has approved an answer for runs the approved SQL as it is ("Verified").
-- Otherwise the model drafts a query, a few rows of the tables the draft reads are fetched, and the model writes the
-  query again having seen how the values are really stored ("FY2022" or 2022?).
-- A query that fails is sent back with a category and a fixed hint (errors.py), at most TRIES times in all. An empty
-  result counts as a failure once, because the filter may be wrong; a second empty result is the answer.
+- Otherwise the model writes a query from the tables' descriptions, which say what the columns hold: is it "FY2022" or
+  2022, "Nike" or "NKE"?
+- A query that fails is sent back with a category, a fixed hint (errors.py) and a few rows of the tables it read, at
+  most TRIES times in all. An empty result counts as a failure once, because the filter may be wrong; a second empty
+  result is the answer.
 
 Every query passes the three checks described in company_db.py.
 """
@@ -45,9 +46,9 @@ Rules:
 3. Use only the tables and columns described in the context below.
 4. Apply LIMIT {company_db.MAX_ROWS} unless the question explicitly asks for all rows.
 5. Use TIMESTAMPTZ-aware comparisons (cast to timestamptz, never compare with integers).
-6. Return ONLY the columns the question actually asks for. If it asks "which sellers", return the seller identifier
-   (plus a name if the answer would be unreadable without it), not every column of the table. Selecting extra columns
-   "for context" makes the result a different answer.
+6. Return the columns the question asks for and no others. If it asks "which sellers", that is the seller's name, or
+   its identifier if it has none. If it asks for the most, the least or a ranking, also return the figure it is
+   ranked by.
 7. Return ONLY the SQL query text: no markdown, no explanation, no comments."""
 
 _CORRECTING = """
@@ -64,19 +65,21 @@ async def answer_from_database(run: Run) -> None:
         run.verified = await _try(run, knowledge["exact_sql"], accept_empty=True)
         if run.verified:
             return
-    tables = await company_db.tables(run.workspace["connection_id"])
-    context = f"Schema:\n{describe.schema_text(tables)}\n\n{describe.knowledge_text(knowledge)}".strip()
+    run.tables = run.tables or await describe.tables_for(run.workspace, run.standalone)
+    context = f"Schema:\n{describe.schema_text(run.tables)}\n\n{describe.knowledge_text(knowledge)}".strip()
     system = _SYSTEM + describe.owner_words(run.workspace["business_context"])
 
-    while len(run.failures) < TRIES:
+    answered = False
+    while not answered and len(run.failures) < TRIES:
         if run.failures:
-            sql = await _write(run, system + _CORRECTING, f"{context}\n\n{_failures_text(run)}")
+            run.tell({"step": "correct"})
+            run.samples = run.samples or await _sample(run)
+            sql = await _write(run, system + _CORRECTING,
+                               f"{context}{_samples_text(run.samples)}\n\n{_failures_text(run)}")
         else:
-            draft = await _write(run, system, context)
-            run.samples = await _sample(run.workspace["connection_id"], tables, draft)
-            context += _samples_text(run.samples)
-            sql = await _write(run, system, context) if run.samples else draft
-        if await _try(run, sql) or run.failures[-1].category in errors.FINAL:
+            sql = await _write(run, system, context)
+        answered = await _try(run, sql)
+        if not answered and run.failures[-1].category in errors.FINAL:
             break
     if run.sql and run.failures and run.rows:
         run.caveats.append(RETRY_CAVEAT)
@@ -133,13 +136,14 @@ def tables_read(sql: str) -> list[str]:
     return list(dict.fromkeys(reader.names))
 
 
-async def _sample(connection_id: str, tables: list[company_db.Table], draft: str) -> list[dict[str, Any]]:
-    """A few rows of each table the draft reads."""
-    known = {t.name for t in tables}
+async def _sample(run: Run) -> list[dict[str, Any]]:
+    """A few rows of each table the failed query read."""
+    known = {t.name for t in run.tables}
     samples = []
-    for name in [n for n in tables_read(draft) if n in known][:SAMPLED_TABLES]:
+    for name in [n for n in tables_read(run.failures[-1].sql) if n in known][:SAMPLED_TABLES]:
         try:
-            samples.append({"table": name, "rows": await company_db.sample(connection_id, name, None, SAMPLED_ROWS)})
+            samples.append({"table": name, "rows": await company_db.sample(run.workspace["connection_id"], name, None,
+                                                                           SAMPLED_ROWS)})
         except Problem as exc:       # samples only help: a table that cannot be read is simply not shown
             logger.warning("no sample of %s: %s", name, exc.message)
     return samples

@@ -15,7 +15,6 @@ const FALLBACK: Record<string, string> = {
   '--chart-grid': '#1e2a40',
   '--chart-domain': '#2a3852',
   '--chart-label': '#8b97ad',
-  '--chart-title': '#e6edf7',
   '--chart-c1': '#5cc8e8',
   '--chart-c2': '#8b7cf6',
   '--chart-c3': '#2dd4bf',
@@ -26,22 +25,10 @@ const FALLBACK: Record<string, string> = {
   '--chart-c8': '#fb923c',
 }
 
-/** A `#rrggbb` colour with alpha, for gradient stops. Anything else is returned as is. */
-export function withAlpha(hex: string, alpha: number): string {
-  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim())
-  if (!m) return hex
-  const [r, g, b] = m.slice(1).map((h) => parseInt(h, 16))
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`
-}
-
 const FONT = "'Geist Variable', ui-sans-serif, system-ui, sans-serif"
 
 function token(styles: CSSStyleDeclaration, name: string): string {
   return styles.getPropertyValue(name).trim() || FALLBACK[name] || 'gray'
-}
-
-export function chartColor(name: string): string {
-  return token(getComputedStyle(document.documentElement), name)
 }
 
 export function vegaConfig(): Record<string, unknown> {
@@ -50,7 +37,6 @@ export function vegaConfig(): Record<string, unknown> {
   const grid = token(cs, '--chart-grid')
   const domain = token(cs, '--chart-domain')
   const label = token(cs, '--chart-label')
-  const title = token(cs, '--chart-title')
   const categorical = Array.from({ length: 8 }, (_, i) => token(cs, `--chart-c${i + 1}`))
   const primary = categorical[0]
 
@@ -84,9 +70,9 @@ export function vegaConfig(): Record<string, unknown> {
     // vertical. labelOverlap 'greedy' drops colliding labels instead.
     axisX: { grid: false, labelAngle: 0 },
     axisY: { domain: false },
-    // SI-compact numbers ("12M") on number axes only: on a category axis the
-    // same format turned every label into "NaN".
-    axisQuantitative: { format: '~s' },
+    // Short numbers ("12M") on number axes only: on a category axis the same
+    // format turned every label into "NaN". D3 writes a billion as G.
+    axisQuantitative: { format: '~s', labelExpr: "replace(datum.label, 'G', 'B')" },
     legend: {
       orient: 'top',
       direction: 'horizontal',
@@ -101,34 +87,14 @@ export function vegaConfig(): Record<string, unknown> {
       titleFontWeight: 500,
       columnPadding: 12,
     },
-    title: { color: title, font: FONT, fontSize: 13, fontWeight: 600, anchor: 'start', offset: 10 },
     range: { category: categorical },
     mark: { tooltip: false },
     bar: { fill: primary, cornerRadiusEnd: 4 },
     line: { stroke: primary, strokeWidth: 2.5, interpolate: 'monotone' },
-    point: { fill: primary, filled: true, size: 48 },
-    // The reference's filled trend: the series colour fading to nothing.
-    area: {
-      interpolate: 'monotone',
-      fill: {
-        gradient: 'linear',
-        x1: 0, y1: 1, x2: 0, y2: 0,
-        stops: [
-          { offset: 0, color: withAlpha(primary, 0) },
-          { offset: 1, color: withAlpha(primary, 0.35) },
-        ],
-      },
-      line: { stroke: primary, strokeWidth: 2.5 },
-    },
-    // A donut: the hole is config, because a chart's mark is a plain word (check.ts).
-    arc: { innerRadius: 48, padAngle: 0.012, cornerRadius: 3, stroke: surface, strokeWidth: 2 },
-    rect: { cornerRadius: 2 },
-    tick: { color: primary, thickness: 2 },
     text: { color: label, font: FONT, fontSize: 11 },
     style: {
       'guide-label': { fill: label, font: FONT, fontSize: 11 },
       'guide-title': { fill: label, font: FONT, fontSize: 11 },
-      'group-title': { fill: title, font: FONT },
     },
   }
 }

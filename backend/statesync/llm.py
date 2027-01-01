@@ -11,6 +11,7 @@ import json
 import logging
 import re
 import time
+from collections.abc import Callable
 from functools import lru_cache
 from typing import Any
 
@@ -45,15 +46,26 @@ def _options(model: str, max_tokens: int) -> dict[str, Any]:
     return {"max_completion_tokens": max_tokens}
 
 
-async def complete(job: str, model: str, system: str, user: str, max_tokens: int, log: list[dict]) -> str:
-    """The model's reply. `job` names the call in `log`, which the Inspector shows as the cost of the answer."""
+async def complete(job: str, model: str, system: str, user: str, max_tokens: int, log: list[dict],
+                   on_text: Callable[[str], None] | None = None) -> str:
+    """The model's reply. `job` names the call in `log`, which the Inspector shows as the cost of the answer.
+    With `on_text` each piece of the reply is also passed on as soon as it is written."""
     started = time.monotonic()
     entry: dict[str, Any] = {"role": job, "model": model}
     log.append(entry)
+    pieces: list[str] = []
     try:
         reply = await _client().chat.completions.create(
-            model=model, temperature=0, **_options(model, max_tokens),
+            model=model, temperature=0, stream=True, stream_options={"include_usage": True},
+            **_options(model, max_tokens),
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}])
+        async for chunk in reply:
+            if chunk.usage:
+                entry.update(tokens_in=chunk.usage.prompt_tokens, tokens_out=chunk.usage.completion_tokens)
+            if chunk.choices and chunk.choices[0].delta.content:
+                pieces.append(chunk.choices[0].delta.content)
+                if on_text:
+                    on_text(pieces[-1])
     except OpenAIError as exc:
         entry["error"] = type(exc).__name__
         logger.error("%s (%s) failed: %s", job, model, exc)
@@ -62,9 +74,7 @@ async def complete(job: str, model: str, system: str, user: str, max_tokens: int
                           "The language model could not be reached. Please try again shortly.") from exc
     finally:
         entry["ms"] = int((time.monotonic() - started) * 1000)
-    if reply.usage:
-        entry.update(tokens_in=reply.usage.prompt_tokens, tokens_out=reply.usage.completion_tokens)
-    return (reply.choices[0].message.content or "").strip()
+    return "".join(pieces).strip()
 
 
 def strip_fences(text: str) -> str:

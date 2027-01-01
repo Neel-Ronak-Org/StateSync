@@ -6,10 +6,12 @@ writes what it found; nothing passes between steps any other way.
 from __future__ import annotations
 
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Literal
+
+from statesync.company_db import Table
 
 Route = Literal["sql", "docs", "hybrid", "neither"]
 
@@ -42,6 +44,7 @@ class Run:
     question: str                      # as typed
     workspace: dict[str, Any]
     history: list[dict[str, Any]] = field(default_factory=list)   # the last few turns, oldest first
+    tell: Callable[[dict[str, Any]], None] = lambda _: None       # passes news on while the person waits (api/ask.py)
 
     standalone: str = ""               # the question with "it" and "that year" filled in
     route: Route | None = None
@@ -51,11 +54,12 @@ class Run:
     router: dict[str, Any] = field(default_factory=dict)          # what the router read and decided
     router_passages: list[Passage] = field(default_factory=list)  # the best matches for the whole question
 
+    tables: list[Table] = field(default_factory=list)             # those the question may need, with their notes
     sql: str | None = None             # the query whose result is shown
     columns: list[str] = field(default_factory=list)
     rows: list[dict[str, Any]] = field(default_factory=list)
     verified: bool = False             # the SQL is an approved example
-    samples: list[dict[str, Any]] = field(default_factory=list)
+    samples: list[dict[str, Any]] = field(default_factory=list)   # rows looked at after a first query failed
     failures: list[Failure] = field(default_factory=list)
 
     passages: list[Passage] = field(default_factory=list)
@@ -71,7 +75,8 @@ class Run:
 
     @contextmanager
     def timed(self, name: str) -> Iterator[None]:
-        """Record how long a step took."""
+        """Say that a step begins, and record how long it took."""
+        self.tell({"step": name})
         started = time.monotonic()
         try:
             yield

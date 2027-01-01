@@ -100,7 +100,7 @@ async def database(postgres_url, tmp_path, monkeypatch, reachable):
     yield
     await company_db.close_all()
     await db.close_pool()
-    describe._coverage_cache.clear()
+    describe._held_cache.clear()
 
 
 @pytest.fixture
@@ -131,13 +131,15 @@ class Model:
         self.replies: dict[str, list] = defaultdict(list)
         self.prompts: dict[str, list[str]] = defaultdict(list)
 
-    async def complete(self, job, model, system, user, max_tokens, log):
+    async def complete(self, job, model, system, user, max_tokens, log, on_text=None):
         log.append({"role": job, "model": model, "ms": 1})
         self.prompts[job].append(f"{system}\n{user}")
         assert self.replies[job], f"an unexpected {job} call"
         reply = self.replies[job].pop(0)
         if isinstance(reply, Exception):
             raise reply
+        if on_text:
+            on_text(reply)
         return reply
 
 

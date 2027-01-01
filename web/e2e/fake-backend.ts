@@ -181,6 +181,11 @@ export class FakeBackend {
     }
     if (!this.signedIn || headers['x-statesync'] !== '1') return send(401, { detail: 'Please sign in.' })
 
+    if (name === 'POST /ask') {
+      const turn = this.turn(String(body.session_id), String(body.workspace_id), String(body.question), this.answers.shift() ?? COUNT)
+      const news = [{ step: 'route' }, { step: 'answer' }, { text: turn.answer }, { turn }]
+      return route.fulfill({ contentType: 'application/x-ndjson', body: news.map((n) => `${JSON.stringify(n)}\n`).join('') })
+    }
     const reply = this.answerTo(request.method(), path, body, headers)
     if (reply === undefined) return send(404, { detail: 'Not found.' })
     return reply === null ? send(204) : send(200, reply)
@@ -194,7 +199,6 @@ export class FakeBackend {
       this.signedIn = false
       return null
     }
-    if (is('POST', 'ask')) return this.turn(String(body.session_id), String(body.workspace_id), String(body.question), this.answers.shift() ?? COUNT)
     if (area === 'conversations') return this.conversation(method, id, leaf === 'rows' ? Number(item) : null)
     if (area === 'workspaces') return this.workspace(method, id, part, item, body)
     if (area === 'connections') return this.connection(method, id, part, body)

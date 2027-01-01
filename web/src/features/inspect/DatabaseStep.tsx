@@ -49,7 +49,7 @@ export function DatabaseStep({ reply }: { reply: Turn }) {
       )}
       {samples.length > 0 && (
         <div>
-          <Label>Rows the model looked at before writing</Label>
+          <Label>Rows the model was shown after its first query failed</Label>
           <ul className="space-y-1 text-xs">
             {samples.map((s) => (
               <li key={s.table} className="rounded border px-2 py-1">

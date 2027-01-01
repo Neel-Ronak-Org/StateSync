@@ -9,17 +9,19 @@ import json
 
 import pytest
 
-from statesync import llm
+from statesync import company_db, llm
+from statesync.pipeline import describe
 from statesync.pipeline.write_answer import OUT_OF_SCOPE
 from statesync.pipeline.write_sql import RETRY_CAVEAT
-from statesync.store import library
+from statesync.store import library, workspaces
 
 BY_CUSTOMER = ("SELECT c.name, sum(o.total) AS spent FROM orders o JOIN customers c ON c.id = o.customer_id "
                "GROUP BY c.name ORDER BY spent DESC")
 
 
-def written(text: str, chart: dict | None = None) -> str:
-    return json.dumps({"answer_text": text, "chart": chart})
+def lines_of(reply) -> list[dict]:
+    assert reply.status_code == 200, reply.text
+    return [json.loads(line) for line in reply.text.splitlines()]
 
 
 @pytest.fixture
@@ -27,8 +29,7 @@ def ask(api, workspace):
     async def send(question: str, session_id: str = "s1") -> dict:
         reply = await api.post("/ask", json={"question": question, "session_id": session_id,
                                              "workspace_id": workspace["workspace_id"]})
-        assert reply.status_code == 200, reply.text
-        return reply.json()
+        return lines_of(reply)[-1]["turn"]
     return send
 
 
@@ -49,64 +50,113 @@ async def policy(workspace, word_vectors) -> None:
 # ── From the database ────────────────────────────────────────────────────────
 
 async def test_a_database_question(ask, model, played_jev):
-    model.replies["sql"] = ["SELECT name FROM customers", f"```sql\n{BY_CUSTOMER};\n```"]
-    chart = {"mark": "bar", "encoding": {"x": {"field": "name", "type": "nominal"},
-                                         "y": {"field": "spent", "type": "quantitative"}}}
-    model.replies["answer"] = [written("Ben spent most: 50, against 10 for Asha.", chart)]
+    model.replies["sql"] = [f"```sql\n{BY_CUSTOMER};\n```"]
+    model.replies["answer"] = ["Ben spent most: 50, against 10 for Asha."]
     turn = await ask("Who spent most?")
     assert (turn["route"], turn["sql"], turn["turn_index"]) == ("sql", BY_CUSTOMER, 1)
     assert turn["rows"] == [{"name": "Ben", "spent": 50}, {"name": "Asha", "spent": 10}]
-    assert turn["chart"]["data"] == {"values": turn["rows"]}
+    assert turn["chart"]["mark"] == "bar" and turn["chart"]["data"] == {"values": turn["rows"]}
     assert turn["citations"] == [{"kind": "sql", "ref": BY_CUSTOMER}]
     assert turn["trace"]["figures"]["unmatched"] == [] and turn["trace"]["caveats"] == []
-    assert turn["trace"]["samples"][0]["table"] == "customers"
-    assert "Asha" in model.prompts["sql"][1]                             # the second draft has seen real rows
+    assert turn["trace"]["samples"] == []                                # rows are only looked at after a failure
     assert "orders(id, customer_id, total" in played_jev.situations[0]   # the router has seen the tables
     assert "customers.city: Delhi, Pune" in played_jev.situations[0]     # and what the rows cover
+
+
+async def test_the_person_can_watch_the_answer_come_about(api, workspace, model, played_jev):
+    model.replies["sql"] = ["SELECT o.amount FROM orders o", BY_CUSTOMER]
+    model.replies["answer"] = ["Ben."]
+    reply = await api.post("/ask", json={"question": "Who spent most?", "workspace_id": workspace["workspace_id"]})
+    *news, last = lines_of(reply)
+    assert news == [{"step": "question"}, {"step": "route"}, {"step": "database"}, {"step": "correct"},
+                    {"step": "answer"}, {"text": "Ben."}]
+    assert last["turn"]["answer"] == "Ben."
+
+
+async def test_the_model_reads_approved_notes_and_real_values(api, workspace, ask, model, played_jev, monkeypatch):
+    path = f"/workspaces/{workspace['workspace_id']}"
+    await workspaces.scan(workspace["workspace_id"])
+    monkeypatch.setattr(describe, "HELD_MAX_VALUES", 1)          # two cities are then too many to list
+    items = [{"table_name": "orders", "column_name": "total", "description": "In rupees, tax included"}]
+    await api.put(f"{path}/notes", json={"items": items})
+    model.replies["sql"], model.replies["answer"] = [BY_CUSTOMER] * 2, ["Ben."] * 2
+    await ask("Who spent most?")
+    await api.post(f"{path}/approve")
+    await ask("Who spent most?", "s2")
+    before, after = model.prompts["sql"]
+    assert "city text NULL  -- Holds values like: Pune, Delhi" in before
+    assert "placed_at timestamp with time zone NULL  -- Holds: 2025-01-05" in before
+    assert "In rupees" not in before and "total numeric NULL  -- In rupees, tax included" in after
+
+
+async def test_the_router_knows_the_terms_the_owner_defined(api, workspace, ask, model, played_jev):
+    path = f"/workspaces/{workspace['workspace_id']}"
+    await api.put(f"{path}/definitions", json={"items": [{"term": "average basket", "definition": "total / orders"}]})
+    await api.post(f"{path}/approve")
+    played_jev.route = "neither"
+    await ask("What is the average basket?")
+    assert "average basket: total / orders" in played_jev.situations[0]
+
+
+async def test_a_large_database_is_narrowed_to_the_tables_a_question_needs(workspace, word_vectors, monkeypatch):
+    column = company_db.Column("id", "integer", False, None)
+    tables = [company_db.Table(f"log_{n}", 0, None, [column]) for n in range(40)]
+    tables += [company_db.Table("shipments", 0, "Parcels sent to customers", [column],
+                                [company_db.ForeignKey("carrier_id", "carriers", "id")]),
+               company_db.Table("carriers", 0, None, [column])]
+
+    async def many(_):
+        return tables
+
+    monkeypatch.setattr(company_db, "tables", many)
+    monkeypatch.setattr(describe, "TABLES_SHOWN", 1)
+    shown = await describe.tables_for(workspace, "How many parcels were sent to customers?")
+    assert [t.name for t in shown] == ["shipments", "carriers"]
 
 
 async def test_an_approved_answer_runs_as_it_is(api, workspace, ask, model, played_jev):
     await api.post(f"/workspaces/{workspace['workspace_id']}/examples",
                    json={"question": "Who spent most?", "sql": BY_CUSTOMER})
-    model.replies["answer"] = [written("Ben.")]
+    model.replies["answer"] = ["Ben."]
     turn = await ask("who spent MOST")
     assert turn["trace"]["verified"] and turn["sql"] == BY_CUSTOMER and "sql" not in model.prompts
 
 
 async def test_a_failed_query_is_corrected_and_the_answer_says_so(ask, model, played_jev):
-    model.replies["sql"] = ["SELECT o.amount FROM orders o", "SELECT o.amount FROM orders o", BY_CUSTOMER]
-    model.replies["answer"] = [written("Ben.")]
+    model.replies["sql"] = ["SELECT o.amount FROM orders o", BY_CUSTOMER]
+    model.replies["answer"] = ["Ben."]
     turn = await ask("Who spent most?")
     assert [f["category"] for f in turn["trace"]["failures"]] == ["unknown_column"]
-    assert "column o.amount does not exist" in model.prompts["sql"][2] and turn["sql"] == BY_CUSTOMER
+    assert "column o.amount does not exist" in model.prompts["sql"][1] and turn["sql"] == BY_CUSTOMER
+    assert turn["trace"]["samples"][0]["table"] == "orders" and '"gift"' in model.prompts["sql"][1]   # real rows
     assert turn["trace"]["caveats"] == [RETRY_CAVEAT]
 
 
 async def test_an_empty_result_is_questioned_once_and_then_believed(ask, model, played_jev):
     nobody = "SELECT name FROM customers WHERE city = 'Goa'"
-    model.replies["sql"] = [nobody, nobody, nobody]
-    model.replies["answer"] = [written("No customers in Goa were found.")]
+    model.replies["sql"] = [nobody, nobody]
+    model.replies["answer"] = ["No customers in Goa were found."]
     turn = await ask("Which customers live in Goa?")
-    assert turn["sql"] == nobody and turn["rows"] == [] and len(model.prompts["sql"]) == 3
+    assert turn["sql"] == nobody and turn["rows"] == [] and len(model.prompts["sql"]) == 2
     assert "matched no records" in model.prompts["answer"][0]
 
 
 async def test_after_four_failures_the_person_is_told_and_no_model_makes_something_up(ask, model, played_jev):
-    model.replies["sql"] = ["SELECT nope FROM orders"] * 5
+    model.replies["sql"] = ["SELECT nope FROM orders"] * 4
     turn = await ask("Who spent most?")
     assert turn["sql"] is None and turn["citations"] == [] and len(turn["trace"]["failures"]) == 4
     assert "couldn't write a query" in turn["answer"] and "answer" not in model.prompts
 
 
 async def test_a_request_to_change_data_is_refused_at_once(ask, model, played_jev):
-    model.replies["sql"] = ["DELETE FROM orders"] * 2
+    model.replies["sql"] = ["DELETE FROM orders"]
     turn = await ask("Delete every order")
     assert "only run single queries that read" in turn["answer"] and len(turn["trace"]["failures"]) == 1
 
 
 async def test_a_figure_that_is_not_in_the_result_is_pointed_out(ask, model, played_jev):
-    model.replies["sql"] = [BY_CUSTOMER] * 2
-    model.replies["answer"] = [written("Ben spent 50, up 12%.")]
+    model.replies["sql"] = [BY_CUSTOMER]
+    model.replies["answer"] = ["Ben spent 50, up 12%."]
     turn = await ask("Who spent most?")
     assert turn["trace"]["figures"]["unmatched"] == ["12%"] and "12%" in turn["trace"]["caveats"][0]
 
@@ -115,7 +165,7 @@ async def test_a_figure_that_is_not_in_the_result_is_pointed_out(ask, model, pla
 
 async def test_a_documents_question_reads_the_passages_in_jevs_order(ask, policy, model, played_jev):
     played_jev.route, played_jev.finds = "docs", "Gifts cannot"
-    model.replies["answer"] = [written("Gifts cannot be returned.")]
+    model.replies["answer"] = ["Gifts cannot be returned."]
     turn = await ask("What is the returns policy on large refunds for gifts?")
     passages = turn["trace"]["passages"]
     assert (passages[0]["page"], passages[0]["relevance"]) == (2, 0.9) and passages[0]["rank_searched"] > 0
@@ -127,7 +177,7 @@ async def test_a_documents_question_reads_the_passages_in_jevs_order(ask, policy
 
 async def test_data_the_database_lacks_is_looked_for_in_the_documents(ask, policy, model, played_jev):
     model.replies["sql"] = ["SELECT 'none' AS answer"]
-    model.replies["answer"] = [written("A manager must approve it.")]
+    model.replies["answer"] = ["A manager must approve it."]
     turn = await ask("Who approves large refunds?")
     assert turn["route"] == "sql" and turn["citations"][0]["kind"] == "passage"
     assert "does not hold the data" in model.prompts["answer"][0]
@@ -138,8 +188,8 @@ async def test_data_the_database_lacks_is_looked_for_in_the_documents(ask, polic
 async def test_a_question_for_both_sources_is_split(ask, policy, model, played_jev):
     played_jev.route = "both"
     model.replies["split"] = [json.dumps({"database": "Who spent most?", "documents": "Who approves large refunds?"})]
-    model.replies["sql"] = [BY_CUSTOMER] * 2
-    model.replies["answer"] = [written("Ben; a manager approves refunds.")]
+    model.replies["sql"] = [BY_CUSTOMER]
+    model.replies["answer"] = ["Ben; a manager approves refunds."]
     turn = await ask("Who spent most, and who approves large refunds?")
     assert turn["trace"]["database_part"] == "Who spent most?"
     assert turn["trace"]["search"]["text"] == "Who approves large refunds?"
@@ -150,9 +200,9 @@ async def test_a_documents_part_that_depends_on_the_database_waits_for_its_answe
     played_jev.route, played_jev.needs_answer = "both", 0.8
     model.replies["split"] = [json.dumps({"database": "Who spent most?",
                                           "documents": "When does that customer prefer deliveries?"})]
-    model.replies["sql"] = [BY_CUSTOMER] * 2
+    model.replies["sql"] = [BY_CUSTOMER]
     model.replies["follow-up"] = ["When does Ben prefer deliveries?"]
-    model.replies["answer"] = [written("Ben, on Saturdays.")]
+    model.replies["answer"] = ["Ben, on Saturdays."]
     turn = await ask("When does the customer who spent most prefer deliveries?")
     assert '"Ben"' in model.prompts["follow-up"][0]
     assert turn["trace"]["passages"][0]["title"] == "Customer notes"
@@ -161,8 +211,8 @@ async def test_a_documents_part_that_depends_on_the_database_waits_for_its_answe
 async def test_when_jev_is_down_both_sources_are_searched(ask, policy, model, played_jev):
     played_jev.down = True
     model.replies["split"] = ["no idea"]
-    model.replies["sql"] = [BY_CUSTOMER] * 2
-    model.replies["answer"] = [written("Ben.")]
+    model.replies["sql"] = [BY_CUSTOMER]
+    model.replies["answer"] = ["Ben."]
     turn = await ask("Who spent most?")
     assert turn["route"] == "hybrid" and turn["trace"]["router"]["unavailable"] == "HTTP 503"
     assert turn["rows"] and turn["trace"]["passages"][0]["relevance"] is None
@@ -177,27 +227,27 @@ async def test_a_question_neither_source_holds_gets_a_fixed_reply(ask, model, pl
 # ── Conversations ────────────────────────────────────────────────────────────
 
 async def test_a_follow_up_is_completed_from_the_conversation(ask, model, played_jev):
-    model.replies["sql"] = [BY_CUSTOMER] * 4
-    model.replies["answer"] = [written("Ben."), written("Ben again.")]
+    model.replies["sql"] = [BY_CUSTOMER] * 2
+    model.replies["answer"] = ["Ben.", "Ben again."]
     model.replies["follow-up"] = ["Who spent most in 2026?"]
     await ask("Who spent most?")
     turn = await ask("And in 2026?")
     assert (turn["question"], turn["standalone"], turn["turn_index"]) == ("And in 2026?", "Who spent most in 2026?", 2)
     assert "Q: Who spent most?\nA: Ben." in model.prompts["follow-up"][0]
-    assert "Who spent most in 2026?" in model.prompts["sql"][2]
+    assert "Who spent most in 2026?" in model.prompts["sql"][1]
 
 
 async def test_a_follow_up_still_runs_as_typed_when_it_cannot_be_completed(ask, model, played_jev):
-    model.replies["sql"] = [BY_CUSTOMER] * 4
-    model.replies["answer"] = [written("Ben.")] * 2
+    model.replies["sql"] = [BY_CUSTOMER] * 2
+    model.replies["answer"] = ["Ben."] * 2
     model.replies["follow-up"] = [llm.Unavailable(503, "busy")]
     await ask("Who spent most?")
     assert (await ask("And in 2026?"))["standalone"] == "And in 2026?"
 
 
 async def test_a_reopened_conversation_shows_what_was_shown(api, ask, model, played_jev):
-    model.replies["sql"] = [BY_CUSTOMER] * 2
-    model.replies["answer"] = [written("Ben.")]
+    model.replies["sql"] = [BY_CUSTOMER]
+    model.replies["answer"] = ["Ben."]
     shown = await ask("Who spent most?")
     listed, = (await api.get("/conversations")).json()["conversations"]
     assert (listed["first_question"], listed["turn_count"]) == ("Who spent most?", 1)
@@ -220,7 +270,7 @@ async def test_a_conversation_stays_in_its_workspace(api, workspace, ask, model,
 async def test_when_the_language_model_is_down_the_person_is_told(api, workspace, model, played_jev):
     model.replies["sql"] = [llm.Unavailable(503, "The language model is busy right now.")]
     reply = await api.post("/ask", json={"question": "Who spent most?", "workspace_id": workspace["workspace_id"]})
-    assert (reply.status_code, reply.json()["detail"]) == (503, "The language model is busy right now.")
+    assert lines_of(reply)[-1] == {"problem": "The language model is busy right now."}
 
 
 async def test_a_blank_question_is_refused(api, workspace):

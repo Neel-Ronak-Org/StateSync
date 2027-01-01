@@ -11,7 +11,7 @@ import embed, { type Result } from 'vega-embed'
 import { expressionInterpreter } from 'vega-interpreter'
 
 import type { ChartSpec } from '@/api/types'
-import { problemsIn, readyToDraw } from '@/charts/check'
+import { problemsIn } from '@/charts/check'
 import { vegaConfig } from '@/charts/theme'
 import { useTheme } from '@/components/theme-provider'
 import { cn } from '@/lib/utils'
@@ -81,7 +81,7 @@ export function VegaChart({ spec, height, onView, showProblems }: VegaChartProps
 
     let cancelled = false
     let result: Result | null = null
-    embed(host, readyToDraw(spec, width - GUTTER, height) as never, {
+    embed(host, { ...spec, width: width - GUTTER, height } as never, {
       renderer: 'canvas',
       actions: false,
       tooltip: false,

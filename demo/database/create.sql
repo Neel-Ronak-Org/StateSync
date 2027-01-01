@@ -43,6 +43,7 @@ INSERT INTO metric_tags VALUES
   ('revenue', 'Revenues', 1),
   ('revenue', 'RevenueFromContractWithCustomerExcludingAssessedTax', 2),
   ('revenue', 'SalesRevenueNet', 3),
+  ('revenue', 'SalesRevenueGoodsNet', 4),
   ('cost_of_revenue', 'CostOfRevenue', 1),
   ('cost_of_revenue', 'CostOfGoodsAndServicesSold', 2),
   ('gross_profit', 'GrossProfit', 1),
@@ -52,8 +53,10 @@ INSERT INTO metric_tags VALUES
   ('research_and_development', 'ResearchAndDevelopmentExpense', 1),
   ('depreciation_and_amortization', 'DepreciationDepletionAndAmortization', 1),
   ('depreciation_and_amortization', 'DepreciationAndAmortization', 2),
+  ('depreciation_and_amortization', 'DepreciationAmortizationAndAccretionNet', 3),
   ('operating_cash_flow', 'NetCashProvidedByUsedInOperatingActivities', 1),
   ('capital_expenditure', 'PaymentsToAcquirePropertyPlantAndEquipment', 1),
+  ('capital_expenditure', 'PaymentsToAcquireProductiveAssets', 2),
   ('dividends_paid', 'PaymentsOfDividends', 1),
   ('dividends_paid', 'PaymentsOfDividendsCommonStock', 2),
   ('share_repurchases', 'PaymentsForRepurchaseOfCommonStock', 1),
@@ -64,11 +67,19 @@ INSERT INTO metric_tags VALUES
   ('stockholders_equity', 'StockholdersEquity', 1),
   ('cash_and_equivalents', 'CashAndCashEquivalentsAtCarryingValue', 1),
   ('inventory', 'InventoryNet', 1),
+  ('inventory', 'InventoryFinishedGoodsNetOfReserves', 2),
+  ('inventory', 'InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings', 3),
   ('accounts_receivable', 'AccountsReceivableNetCurrent', 1),
+  ('accounts_receivable', 'ReceivablesNetCurrent', 2),
+  ('accounts_receivable', 'AccountsNotesAndLoansReceivableNetCurrent', 3),
   ('property_plant_equipment_net', 'PropertyPlantAndEquipmentNet', 1),
+  ('property_plant_equipment_net',
+   'PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization', 2),
   ('accounts_payable', 'AccountsPayableCurrent', 1),
+  ('accounts_payable', 'AccountsPayableTradeCurrent', 2),
   ('long_term_debt', 'LongTermDebt', 1),
-  ('long_term_debt', 'LongTermDebtNoncurrent', 2);
+  ('long_term_debt', 'LongTermDebtNoncurrent', 2),
+  ('long_term_debt', 'LongTermDebtAndCapitalLeaseObligations', 3);
 
 COPY companies FROM '/docker-entrypoint-initdb.d/companies.csv' WITH (FORMAT csv, HEADER);
 COPY facts FROM '/docker-entrypoint-initdb.d/facts.csv' WITH (FORMAT csv, HEADER);
@@ -91,7 +102,7 @@ FROM facts f JOIN metric_tags m USING (tag) JOIN companies c USING (cik)
 WHERE f.period_start IS NULL OR f.period_end - f.period_start BETWEEN 350 AND 380
 ORDER BY f.cik, m.metric, f.period_end, m.priority, f.filed DESC, f.accession DESC;
 
-COMMENT ON VIEW annual_metrics IS 'Yearly figures as first reported, one row per company, metric and year. Matches the filing of that year. Use this unless asked for restated figures.';
+COMMENT ON VIEW annual_metrics IS 'Yearly figures as first reported, one row per company, metric and year. Matches the filing of that year. Use this unless asked for restated figures. Not every company reports every metric.';
 COMMENT ON COLUMN annual_metrics.metric IS 'One of: revenue, cost_of_revenue, gross_profit, operating_income, net_income, eps_diluted, research_and_development, depreciation_and_amortization, operating_cash_flow, capital_expenditure, dividends_paid, share_repurchases, total_assets, current_assets, total_liabilities, current_liabilities, stockholders_equity, cash_and_equivalents, inventory, accounts_receivable, property_plant_equipment_net, accounts_payable, long_term_debt.';
 COMMENT ON COLUMN annual_metrics.period_end_year IS 'The fiscal year: the calendar year in which it ended.';
 COMMENT ON COLUMN annual_metrics.value IS 'In the unit given by unit: whole US dollars, or dollars per share.';
