@@ -6,13 +6,12 @@ import { api, ApiError } from '@/api/client'
 import type { Citation, Turn } from '@/api/types'
 import { VegaChart, type ChartView } from '@/charts/VegaChart'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AnswerText } from '@/features/chat/AnswerText'
 import { ResultTable } from '@/features/chat/ResultTable'
+import { PageText, Sources } from '@/features/chat/Sources'
 import { TurnActions } from '@/features/chat/TurnActions'
-import { pageLabel } from '@/lib/format'
 import type { ChatTurn, Progress } from '@/types/chat'
 
 const STEP_LABEL: Record<string, string> = {
@@ -40,7 +39,10 @@ interface TurnItemProps {
 export function TurnItem({ turn, progress, devMode, onOpenDetails, onOpenInspector, onRetry, onUpdateTurn }: TurnItemProps) {
   const chartView = useRef<ChartView | null>(null)
   const [loadingRows, setLoadingRows] = useState(false)
+  const [openPage, setOpenPage] = useState<Citation | null>(null)
   const { reply } = turn
+
+  const openSource = (source: Citation) => (source.kind === 'sql' ? onOpenDetails(turn) : setOpenPage(source))
 
   const loadAllRows = async (shown: Turn) => {
     setLoadingRows(true)
@@ -66,7 +68,7 @@ export function TurnItem({ turn, progress, devMode, onOpenDetails, onOpenInspect
         <div className="flex flex-col gap-2 py-2">
           <span role="status" className="text-sm text-muted-foreground">{STEP_LABEL[progress?.step ?? ''] ?? 'Thinking…'}</span>
           {progress?.text ? (
-            <AnswerText answer={progress.text} figures={undefined} />
+            <AnswerText answer={progress.text} />
           ) : (
             <>
               <Skeleton className="h-4 w-3/4" />
@@ -89,7 +91,12 @@ export function TurnItem({ turn, progress, devMode, onOpenDetails, onOpenInspect
 
       {turn.status === 'done' && reply && (
         <div className="space-y-3">
-          <AnswerText answer={reply.answer} figures={reply.trace.figures?.figures} />
+          <AnswerText
+            answer={reply.answer}
+            figures={reply.trace.figures?.figures}
+            citations={reply.citations}
+            onOpenSource={openSource}
+          />
           <FiguresCheck reply={reply} />
           <HowIGotThis explanation={reply.trace.explanation} />
 
@@ -124,7 +131,8 @@ export function TurnItem({ turn, progress, devMode, onOpenDetails, onOpenInspect
             </div>
           )}
 
-          <Sources citations={reply.citations} onOpenSql={() => onOpenDetails(turn)} />
+          <Sources citations={reply.citations} onOpen={openSource} />
+          <PageText page={openPage} reply={reply} onClose={() => setOpenPage(null)} />
           <TurnActions
             reply={reply}
             chartView={() => chartView.current}
@@ -169,31 +177,6 @@ function HowIGotThis({ explanation }: { explanation: string | null }) {
         <p id={id} data-testid="how-i-got-this" className="mt-1 leading-relaxed">
           {explanation}
         </p>
-      )}
-    </div>
-  )
-}
-
-function Sources({ citations, onOpenSql }: { citations: Citation[]; onOpenSql: () => void }) {
-  if (citations.length === 0) return null
-  return (
-    <div data-testid="citations" className="flex flex-wrap items-center gap-1.5 text-xs">
-      <span className="font-medium text-muted-foreground">Sources:</span>
-      {citations.map((c) =>
-        c.kind === 'sql' ? (
-          <button
-            key={c.ref}
-            type="button"
-            onClick={onOpenSql}
-            className="inline-flex items-center rounded-md border border-border px-2 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-          >
-            SQL query
-          </button>
-        ) : (
-          <Badge key={c.ref} variant="outline" className="text-xs font-normal">
-            {pageLabel(c)}
-          </Badge>
-        ),
       )}
     </div>
   )

@@ -11,7 +11,7 @@ against what the answer is built on:
   text       part of a text value in the result ("Seller Store 28", "port=5432")
   aggregate  a column's sum, average, minimum or maximum, or the row count
   question   a number the question itself contains ("top 5", "last 30 days")
-  passage    for document answers, a figure written in a cited passage
+  page       a figure written on a cited page, also one in a table headed "in millions"
   derived    a ratio or difference of two figures traced above ("97.0%" from two counts)
 
 A figure matches within the rounding its own digits imply: "1.2M" matches
@@ -19,8 +19,8 @@ anything from 1,150,000 to 1,250,000; "45%" matches 0.4461 or 45.3. Figures
 that match nothing are returned as unmatched; the caller turns them into a
 caveat shown under the answer.
 
-Not figures: four-digit years, dates and times, numbered-list markers ("1. "
-at the start of a line), and digits inside identifiers (S001, LP003, order_12).
+Not figures: four-digit years, dates and times, source numbers ("[2]"),
+numbered-list markers ("1. " at the start of a line), and digits inside identifiers (S001, LP003, order_12).
 """
 
 from __future__ import annotations
@@ -46,6 +46,7 @@ _NUMBER = re.compile(
 )
 _DATE_OR_TIME = re.compile(r"\b\d{4}-\d{2}(?:-\d{2})?\b|\b\d{1,2}:\d{2}\b|\b\d{1,2}/\d{1,2}/\d{2,4}\b")
 _YEAR = re.compile(r"^(1[89]\d{2}|2[01]\d{2})$")
+_SOURCE_NUMBER = re.compile(r"\[\d{1,2}\]")
 # A numbered-list marker ("1. ", "2) ") at the start of a line is not a figure.
 _LIST_MARKER = re.compile(r"^[ \t]*\d{1,3}[.)](?=\s)", re.MULTILINE)
 
@@ -75,6 +76,7 @@ def extract_mentions(text: str) -> list[Mention]:
     text = text.translate(_DASHES)
     blocked = [(m.start(), m.end()) for m in _DATE_OR_TIME.finditer(text)]
     blocked += [(m.start(), m.end()) for m in _LIST_MARKER.finditer(text)]
+    blocked += [(m.start(), m.end()) for m in _SOURCE_NUMBER.finditer(text)]
     mentions: list[Mention] = []
     for m in _NUMBER.finditer(text):
         if any(s <= m.start() < e for s, e in blocked):
@@ -150,11 +152,20 @@ def _derived(mention: Mention, grounded: list[float]) -> bool:
     return False
 
 
+def _on_page(mention: Mention, written: Mention) -> bool:
+    """Whether a figure on a page is the one in the answer. A table headed "in millions" says so once, often on a part
+    of the page that was not read, so a plain figure of three digits or more may also be in thousands or millions."""
+    units = (1,) if written.percent or abs(written.value) < 100 else (1, 1e3, 1e6)
+    return any(abs(abs(mention.value) - abs(written.value) * unit) <= max(mention.tolerance, written.tolerance * unit)
+               for unit in units)
+
+
 def trace_figures(answer: str, rows: list[dict], columns: list[str], question: str,
-                  passages: list[str]) -> dict[str, Any]:
-    """Each figure in the answer with where it came from: {"figures", "matched", "unmatched"}."""
+                  pages: dict[int, str]) -> dict[str, Any]:
+    """Each figure in the answer with where it came from: {"figures", "matched", "unmatched"}. `pages` are the texts of
+    the cited pages by their source number."""
     question_values = [m.value for m in extract_mentions(question)]
-    passage_mentions = [m for p in passages for m in extract_mentions(p)]
+    on_pages = [(number, m) for number, text in pages.items() for m in extract_mentions(text)]
     aggregates = _aggregates(rows, columns)
     results: list[dict[str, Any]] = []
     for mention in extract_mentions(answer):
@@ -174,9 +185,9 @@ def trace_figures(answer: str, rows: list[dict], columns: list[str], question: s
                     break
         if source is None and any(abs(mention.value - q) <= mention.tolerance for q in question_values):
             source = {"kind": "question"}
-        if source is None and any(abs(mention.value - p.value) <= max(mention.tolerance, p.tolerance)
-                                  for p in passage_mentions):
-            source = {"kind": "passage"}
+        if source is None:
+            number = next((number for number, written in on_pages if _on_page(mention, written)), None)
+            source = {"kind": "page", "number": number} if number else None
         if source is None:
             where = _in_text_cell(mention, rows, columns)
             if where:
@@ -193,7 +204,7 @@ def trace_figures(answer: str, rows: list[dict], columns: list[str], question: s
     return {"figures": results, "matched": len(results) - len(unmatched), "unmatched": unmatched}
 
 
-def caveat(unmatched: list[str]) -> str:
-    listed = ", ".join(unmatched)
-    noun = "figure" if len(unmatched) == 1 else "figures"
-    return f"The explanation mentions {noun} not found in the result ({listed}); check them against the table."
+def caveat(unmatched: list[str], result: bool, pages: bool) -> str:
+    where = " or ".join(["the result"] * result + ["the cited pages"] * pages)
+    what, them = ("a figure", "it") if len(unmatched) == 1 else ("figures", "them")
+    return f"The answer mentions {what} not found in {where} ({', '.join(unmatched)}), so check {them} first."

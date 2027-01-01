@@ -619,7 +619,7 @@
    }
   ],
   "sql": "SELECT c.name, c.ticker, am.value\nFROM annual_metrics AS am\nJOIN companies AS c ON am.ticker = c.ticker\nWHERE am.metric = 'revenue'\n  AND am.period_end_year = 2022\n  AND c.name IN ('Coca-Cola', 'PepsiCo')\nLIMIT 1000",
-  "correct": true,
+  "correct": false,
   "right_route": true,
   "right_source": true
  },

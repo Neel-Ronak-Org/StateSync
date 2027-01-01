@@ -9,6 +9,7 @@ import { InspectorDialog } from '@/features/inspect/InspectorDialog'
 import { EmptyState } from '@/features/chat/EmptyState'
 import { TurnItem } from '@/features/chat/TurnItem'
 import { copyToClipboard } from '@/lib/clipboard'
+import { pageLabel } from '@/lib/format'
 import type { Workspace } from '@/api/types'
 import type { ChatTurn, Progress } from '@/types/chat'
 
@@ -63,6 +64,10 @@ export function ChatView({
     for (const turn of turns) {
       if (!turn.reply) continue
       let block = `## ${turn.question}\n\n${turn.reply.answer}`
+      const numbered = turn.reply.citations.filter((c) => c.number)
+      if (numbered.length > 0) {
+        block += `\n\n${numbered.map((c) => `[${c.number}] ${c.kind === 'sql' ? 'SQL query' : pageLabel(c)}`).join('\n')}`
+      }
       if (turn.reply.sql) {
         block += `\n\n\`\`\`sql\n${turn.reply.sql}\n\`\`\``
       }

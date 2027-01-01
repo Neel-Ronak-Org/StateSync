@@ -7,7 +7,7 @@ import {
 
 const passage = (id: string, relevance: number | null, searched: number, doc = 'd1'): Passage => ({
   passage_id: id, document_id: doc, title: doc === 'd1' ? 'ACME 2022 10-K' : 'ACME 2021 10-K', page: 3, score: 0.7,
-  content: 'text', relevance, rank_searched: searched,
+  content: 'text', relevance, rank_searched: searched, by_words: false,
 })
 const passages = [passage('c', 0.95, 3), passage('a', 0.6, 1, 'd2'), passage('b', 0.1, 2)]
 

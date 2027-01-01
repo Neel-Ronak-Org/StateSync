@@ -160,3 +160,21 @@ async def search(workspace_id: str, vector: str, limit: int, document_ids: list[
         "AND (%(only)s::text[] IS NULL OR p.document_id = ANY(%(only)s)) "
         "ORDER BY p.embedding <=> %(v)s::vector, p.passage_id LIMIT %(limit)s",
         {"v": vector, "workspace": workspace_id, "only": document_ids, "limit": limit})
+
+
+async def search_words(vector: str, text: str, limit: int, document_ids: list[str]) -> list[dict]:
+    """The passages of these documents that share the most words with `text`, best first. A word counts for more the
+    fewer passages hold it, so "proposition" decides and "company" hardly matters."""
+    return await fetch_all(
+        "WITH asked AS (SELECT unnest(tsvector_to_array(to_tsvector('english', %(text)s))) AS word), "
+        "held AS (SELECT p.passage_id, word "
+        "         FROM passages p, unnest(tsvector_to_array(to_tsvector('english', p.content))) AS word "
+        "         WHERE p.document_id = ANY(%(only)s) AND word IN (SELECT word FROM asked)), "
+        "weights AS (SELECT word, ln(1 + (SELECT count(*) FROM passages WHERE document_id = ANY(%(only)s)) "
+        "                                / count(*)::float) AS weight FROM held GROUP BY word), "
+        "best AS (SELECT passage_id, sum(weight) AS shared FROM held JOIN weights USING (word) GROUP BY passage_id "
+        "         ORDER BY shared DESC, passage_id LIMIT %(limit)s) "
+        "SELECT p.passage_id, p.document_id, p.page, p.content, d.title, 1 - (p.embedding <=> %(v)s::vector) AS score "
+        "FROM best JOIN passages p USING (passage_id) JOIN documents d USING (document_id) "
+        "ORDER BY best.shared DESC, p.passage_id",
+        {"v": vector, "text": text, "only": document_ids, "limit": limit})

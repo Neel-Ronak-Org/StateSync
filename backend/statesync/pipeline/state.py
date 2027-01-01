@@ -27,6 +27,7 @@ class Passage:
     score: float                       # closeness in meaning to the search text, 0 to 1
     relevance: float | None = None     # Jev's probability that it holds what the question needs
     rank_searched: int = 0             # its place before Jev re-ordered the list, from 1
+    by_words: bool = False             # found by the words it shares with the question, not by its meaning
 
 
 @dataclass
@@ -66,6 +67,7 @@ class Run:
     search: dict[str, Any] = field(default_factory=dict)          # the document search, stage by stage
 
     answer: str = ""
+    citations: list[dict[str, Any]] = field(default_factory=list)   # what it rests on, as listed below it (cite.py)
     figures: dict[str, Any] = field(default_factory=dict)         # every figure in the answer, traced (numbers.py)
     chart: dict[str, Any] | None = None
     caveats: list[str] = field(default_factory=list)

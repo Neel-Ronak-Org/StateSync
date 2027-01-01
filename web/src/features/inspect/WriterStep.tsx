@@ -30,7 +30,7 @@ export function WriterStep({ reply }: { reply: Turn }) {
               {reply.citations.map((c) => (
                 <li key={c.ref} className="flex items-center gap-1.5 rounded border px-2 py-1">
                   <Check className="size-3 shrink-0 text-primary" />
-                  <span className="truncate">{c.kind === 'sql' ? 'The query above' : pageLabel(c)}</span>
+                  <span className="truncate">{c.number && `${c.number}. `}{c.kind === 'sql' ? 'The query above' : pageLabel(c)}</span>
                 </li>
               ))}
             </ul>
@@ -45,7 +45,7 @@ export function WriterStep({ reply }: { reply: Turn }) {
               <Badge variant={figures.unmatched.length === 0 ? 'secondary' : 'destructive'}>{figures.matched} of {figures.figures.length}</Badge>{' '}
               <span className="text-muted-foreground">
                 {figures.unmatched.length === 0
-                  ? 'figures in the answer match the result or a passage.'
+                  ? 'figures in the answer match the result or a cited page.'
                   : `not found: ${figures.unmatched.join(', ')}`}
               </span>
             </p>

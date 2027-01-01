@@ -108,6 +108,7 @@ export function DetailsSheet({ reply, open, onOpenChange, devMode }: DetailsShee
               <div className="space-y-1.5">
                 {reply.citations.map((c, idx) => (
                   <p key={idx} className="rounded-md border p-2 text-xs break-words text-foreground">
+                    {c.number && `${c.number}. `}
                     {c.kind === 'sql' ? 'The query above' : pageLabel(c)}
                   </p>
                 ))}

@@ -20,7 +20,7 @@ from statesync.pipeline.explain import explain_sql
 from statesync.pipeline.follow_up import complete_documents_part, complete_question
 from statesync.pipeline.router import choose_route, split_question
 from statesync.pipeline.state import Run
-from statesync.pipeline.write_answer import sources, write_answer
+from statesync.pipeline.write_answer import write_answer
 from statesync.pipeline.write_sql import answer_from_database
 
 logger = logging.getLogger(__name__)
@@ -74,7 +74,7 @@ def as_turn(run: Run, latency_ms: int) -> dict[str, Any]:
     """What is stored and sent: what the person sees, and under `trace` how it came about (for the Inspector)."""
     return {
         "question": run.question, "standalone": run.standalone, "route": run.route, "answer": run.answer,
-        "sql": run.sql, "columns": run.columns, "rows": run.rows, "chart": run.chart, "citations": sources(run),
+        "sql": run.sql, "columns": run.columns, "rows": run.rows, "chart": run.chart, "citations": run.citations,
         "latency_ms": latency_ms,
         "trace": {
             "verified": run.verified, "caveats": run.caveats, "figures": run.figures or None,

@@ -15,6 +15,11 @@ export interface Segment {
   figure?: Figure
 }
 
+/** Where a figure stands in a text as a number of its own: "21" is not in "2021". */
+function startOf(figure: string, text: string): number {
+  return text.search(new RegExp(`(?<![\\w.,])${figure.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\d)`))
+}
+
 /** A cursor over the figures, shared by the chunks of one answer. */
 export function figureCursor(figures: Figure[] | undefined | null) {
   let next = 0
@@ -24,7 +29,7 @@ export function figureCursor(figures: Figure[] | undefined | null) {
     let rest = chunk
     while (next < list.length) {
       const figure = list[next]
-      const at = rest.indexOf(figure.text)
+      const at = startOf(figure.text, rest)
       if (at < 0) break
       if (at > 0) out.push({ text: rest.slice(0, at) })
       out.push({ text: figure.text, figure })
@@ -39,7 +44,7 @@ export function figureCursor(figures: Figure[] | undefined | null) {
 /** What a reader sees on hover: where the figure came from, in words. */
 export function figureSource(figure: Figure): string {
   const s = figure.source
-  if (!figure.matched || !s) return 'Not found in the result. Check it against the table.'
+  if (!figure.matched || !s) return 'Not found in the sources of this answer. Check it before you use it.'
   if (s.kind === 'cell') return `From the result: row ${(s.row ?? 0) + 1}, ${s.column}`
   if (s.kind === 'aggregate') {
     if (s.aggregate === 'count') return 'The number of rows in the result'
@@ -49,5 +54,5 @@ export function figureSource(figure: Figure): string {
   if (s.kind === 'text') return `Part of a value in the result: row ${(s.row ?? 0) + 1}, ${s.column}`
   if (s.kind === 'derived') return 'Worked out from other figures in this answer'
   if (s.kind === 'question') return 'From your question'
-  return 'From a cited passage'
+  return `From source ${s.number}`
 }
