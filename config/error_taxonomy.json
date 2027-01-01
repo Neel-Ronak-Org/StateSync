@@ -3,7 +3,7 @@
   "rules": [
     {
       "match": {
-        "message_regex": "(?i)^\\[Layer 1 Gate\\] Rejected: statement reads no table"
+        "message_regex": "(?i)^\\[Layer 1 Gate\\] Rejected: the query reads no table"
       },
       "category": "no_data_source",
       "hint": "TERMINAL. The query read no table: the question asks for something this database does not hold. Do not retry with a constant or another formulation; say the database does not contain it."
@@ -59,10 +59,17 @@
     },
     {
       "match": {
-        "message_regex": "(?i)^\\[Layer 1 Gate\\] SQL parse error"
+        "message_regex": "(?i)^\\[Layer 1 Gate\\] Rejected: the SQL does not parse"
       },
       "category": "syntax",
       "hint": "Statement failed to parse before reaching the engine (A4.5 Layer 1). Re-emit valid PostgreSQL; do not change the query's intent."
+    },
+    {
+      "match": {
+        "message_regex": "(?i)^\\[Layer 1 Gate\\] Rejected: the function"
+      },
+      "category": "function_not_allowed",
+      "hint": "The query calls a function that is not on the allowed list. Write the same query without it, using ordinary aggregate, text, number and date functions."
     },
     {
       "match": {

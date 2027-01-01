@@ -1,11 +1,9 @@
 # StateSync CI: every check that needs no running stack.
 #
-#   deterministic   Python: the full test suite (tests/), with the dependencies of both services installed
-#                   from their manifests.
+#   deterministic   Python: the full test suite (tests/), including the tests that need a real Postgres.
 #   web             the web app: lint, types, unit tests, and the browser suite with the API mocked.
 #
-# Not run here, because they need the whole stack and a model provider: the live demo check
-# (scripts/check_demo.py). The last step says so in the log.
+# Not run here, because it needs the whole stack and paid model calls: the 40-question evaluation (evals/run.py).
 
 name: verify
 
@@ -17,8 +15,17 @@ on:
 
 jobs:
   deterministic:
-    name: Deterministic gates (no stack required)
+    name: Python tests, with a real Postgres
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/postgres
 
     steps:
       - uses: actions/checkout@v4
@@ -63,18 +70,6 @@ jobs:
 
       - name: Tests (pytest)
         run: python -m pytest tests/ -q
-
-      - name: State what CI did NOT cover
-        if: always()
-        run: |
-          cat <<'EOF'
-          ============================================================
-          NOT COVERED BY CI (needs the full stack, run locally):
-            docker compose up -d
-            python3 scripts/check_demo.py        # the demo questions, end to end
-            cd web && STATESYNC_LIVE=1 npx playwright test
-          ============================================================
-          EOF
 
   web:
     name: Web app (lint, types, build, mocked browser suite)

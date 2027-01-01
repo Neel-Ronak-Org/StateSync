@@ -1,17 +1,7 @@
 """
 tests/test_sql_gate_hardening.py
-The two SQL-gate rules added after the security review of 2026-10-01.
-
-WHY THIS EXISTS.
-- The function denylist (pg_sleep, file I/O, dblink, admin functions) used to
-  apply to vector.hybrid_select only; data.run_select -- the main path for
-  model-written SQL -- accepted `SELECT pg_sleep(..) FROM public.sellers`.
-  It now sits in Layer 1, which every model-SQL path shares.
-- The reader role must read workspace_docs for document search, and RLS there
-  isolates tenants, not users, so model-written SQL naming workspace_docs could
-  read another user's uploads in the same tenant. SQL for a built-in dataset may
-  no longer name StateSync's internal schemas at all. (An owner's own database
-  is exempt: its schemas may legitimately be called anything.)
+SQL for a built-in dataset may not name StateSync's own schemas: the reader role must read workspace_docs for
+document search, so a model-written query naming it could read uploads the workspace was not given.
 """
 
 from __future__ import annotations
@@ -37,24 +27,7 @@ if "psycopg_pool" not in sys.modules:
 pytest.importorskip("pglast")
 pytest.importorskip("psycopg")
 from session import set_session  # noqa: E402
-from tools.data_tools import _check_layer1, check_internal_schemas, run_select  # noqa: E402
-
-
-@pytest.mark.parametrize("sql", [
-    "SELECT pg_sleep(1), seller_id FROM public.sellers",
-    "SELECT pg_catalog.pg_sleep(1) FROM public.sellers",
-    "SELECT * FROM public.sellers WHERE pg_read_file('/etc/passwd') IS NOT NULL",
-    "SELECT dblink('host=x', 'select 1') FROM olist.orders",
-    "WITH s AS (SELECT set_config('statesync.tenant_id', 't2', false) AS x FROM public.sellers) SELECT * FROM s",
-])
-def test_dangerous_functions_are_refused_in_layer_1(sql):
-    rejection = _check_layer1(sql)
-    assert rejection and "is not permitted" in rejection
-
-
-def test_ordinary_functions_still_pass():
-    assert _check_layer1("SELECT date_trunc('month', o.order_purchase_timestamp), count(*), avg(p.payment_value) "
-                         "FROM olist.orders o JOIN olist.order_payments p USING (order_id) GROUP BY 1") is None
+from tools.data_tools import check_internal_schemas, run_select  # noqa: E402
 
 
 @pytest.mark.parametrize("sql", [

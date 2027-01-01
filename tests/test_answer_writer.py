@@ -58,7 +58,7 @@ def test_neither_gets_the_fixed_reply_with_no_model_call(monkeypatch):
 
 def test_a_failed_query_is_explained_in_plain_words(monkeypatch):
     error = {"attempt": 0, "category": "no_data_source", "engine_code": None,
-             "message": "[Layer 1 Gate] Rejected: statement reads no table", "offending_sql": "SELECT 'x'",
+             "message": "[Layer 1 Gate] Rejected: the query reads no table, so it cannot answer from the data.", "offending_sql": "SELECT 'x'",
              "remediation_hint": "TERMINAL."}
     out, llm = _write(monkeypatch, {"errors": [error], "attempt": 0})
     prompt = llm.prompts[0]
