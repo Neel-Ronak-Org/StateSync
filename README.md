@@ -34,7 +34,7 @@ companies in a database, and 19 of their annual reports. [Questions to try, and 
 
 | Answers right | Expected page cited | Source chosen right | Median wait |
 |---|---|---|---|
-| 39 of 40 | 19 of 21 | 40 of 40 | 3.3 s |
+| 39 of 40 | 19 of 21 | 40 of 40 | 3 to 4 s |
 
 Questions that need both sources take about 8 seconds. Forty questions show that a change broke something, not that it
 made things slightly better. What was wrong, earlier scores and how to run it: [evals](evals/README.md).
