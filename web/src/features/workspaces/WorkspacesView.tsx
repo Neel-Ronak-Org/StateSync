@@ -5,7 +5,7 @@ import type { SetupState, Workspace } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useDatasetLabel } from '@/features/library/useConnections'
+import { useConnections } from '@/features/library/useConnections'
 import { NewWorkspaceDialog } from '@/features/workspaces/NewWorkspaceDialog'
 
 /** Where a workspace is in its setup, in words a person reads. */
@@ -14,7 +14,6 @@ const SETUP_STATE_LABEL: Record<SetupState, string> = {
   scanned: 'Scanned',
   drafted: 'Drafts to review',
   approved: 'Approved',
-  tested: 'Approved',
 }
 
 interface WorkspacesViewProps {
@@ -22,7 +21,7 @@ interface WorkspacesViewProps {
   isLoading?: boolean
   onCreateWorkspace: (data: {
     name: string
-    target_schema: string
+    connection_id: string
     business_context?: string
   }) => Promise<{ workspace: Workspace }>
   onCreated: (workspace: Workspace) => void
@@ -36,7 +35,7 @@ export function WorkspacesView({
   onCreated,
 }: WorkspacesViewProps) {
   const [newOpen, setNewOpen] = useState(false)
-  const label = useDatasetLabel(workspaces.map((w) => w.target_schema))
+  const { connections } = useConnections()
 
   return (
     <div className="flex h-full flex-1 flex-col overflow-y-auto">
@@ -88,7 +87,7 @@ export function WorkspacesView({
                   </div>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <Database className="size-3.5" />
-                    <span>{label(ws.target_schema)}</span>
+                    <span>{connections.find((c) => c.connection_id === ws.connection_id)?.name ?? '…'}</span>
                   </div>
                 </div>
 

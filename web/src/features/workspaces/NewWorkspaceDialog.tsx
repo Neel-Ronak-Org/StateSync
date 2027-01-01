@@ -22,22 +22,22 @@ interface NewWorkspaceDialogProps {
   onOpenChange: (open: boolean) => void
   onCreateWorkspace: (data: {
     name: string
-    target_schema: string
+    connection_id: string
     business_context?: string
   }) => Promise<{ workspace: Workspace }>
   onCreated: (workspace: Workspace) => void
 }
 
-/** Dialog for creating a new workspace on one of the owner's connected databases. */
+/** Dialog for creating a new workspace on a connected database. */
 export function NewWorkspaceDialog({ open, onOpenChange, onCreateWorkspace, onCreated }: NewWorkspaceDialogProps) {
   const [name, setName] = useState('')
-  const [chosen, setDataset] = useState('')
+  const [chosen, setChosen] = useState('')
   const [about, setAbout] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  // A connected database with a chosen schema can hold a workspace; its id is the target_schema.
+  // Only a connected database with a schema chosen can hold a workspace.
   const yourDatabases = useConnections(open).connections.filter((c) => c.schema_name)
-  const dataset = chosen || yourDatabases[0]?.connection_id || ''
+  const connectionId = chosen || yourDatabases[0]?.connection_id || ''
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
@@ -49,13 +49,13 @@ export function NewWorkspaceDialog({ open, onOpenChange, onCreateWorkspace, onCr
   }
 
   const handleCreate = async () => {
-    if (!name.trim() || !dataset || isSubmitting) return
+    if (!name.trim() || !connectionId || isSubmitting) return
     setIsSubmitting(true)
     setErrorMessage(null)
     try {
       const res = await onCreateWorkspace({
         name: name.trim(),
-        target_schema: dataset,
+        connection_id: connectionId,
         business_context: about.trim() || undefined,
       })
       handleOpenChange(false)
@@ -99,14 +99,14 @@ export function NewWorkspaceDialog({ open, onOpenChange, onCreateWorkspace, onCr
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="ws-dataset">Database</Label>
+            <Label htmlFor="ws-database">Database</Label>
             {yourDatabases.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 Connect a database first: Data sources, then Databases, then Add database.
               </p>
             ) : (
-              <Select value={dataset} onValueChange={setDataset}>
-                <SelectTrigger id="ws-dataset" aria-label="Database">
+              <Select value={connectionId} onValueChange={setChosen}>
+                <SelectTrigger id="ws-database" aria-label="Database">
                   <SelectValue placeholder="Database" />
                 </SelectTrigger>
                 <SelectContent>
@@ -145,7 +145,7 @@ export function NewWorkspaceDialog({ open, onOpenChange, onCreateWorkspace, onCr
             </Button>
             <Button
               type="submit"
-              disabled={!name.trim() || !dataset || isSubmitting}
+              disabled={!name.trim() || !connectionId || isSubmitting}
             >
               {isSubmitting ? 'Creating…' : 'Create'}
             </Button>

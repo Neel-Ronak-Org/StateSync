@@ -1,0 +1,38 @@
+[project]
+name = "statesync"
+version = "1.0.0"
+description = "Answers questions from a company's database and its documents, and shows where each answer came from"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "cryptography>=50.0.1,<51",        # encrypts the passwords of connected databases
+    "fastapi>=0.141.1,<0.143",
+    "fastembed>=0.7,<1",               # the embedding model, run in this process
+    "httpx>=0.28.1,<0.29",
+    "openai>=3.1.0,<4",                # any OpenAI-compatible host
+    "pglast>=8.4,<9",                  # PostgreSQL's own SQL parser
+    "psycopg[binary,pool]>=3.3.6,<4",
+    "uvicorn[standard]>=0.52.3,<0.55",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=1", "ruff>=0.12"]
+parser = ["pypdf>=6", "reportlab>=4"]  # to test parser/, which has its own image
+
+[tool.uv]
+package = false
+default-groups = ["dev", "parser"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+
+[tool.ruff]
+line-length = 120
+src = ["."]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF100"]
+ignore = ["SIM905"]      # long word lists read better as one string

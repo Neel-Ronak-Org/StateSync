@@ -1,24 +1,11 @@
-import type { ChartSpec, Citation, Route, Row, StateTrace } from '@/api/types'
+import type { Turn } from '@/api/types'
 
+/** A question on the screen, answered or not. */
 export interface ChatTurn {
   id: string
   question: string
-  answer: string
-  chart: ChartSpec | null
-  rows: Row[] | null
-  columns: string[]
-  sql: string | null
-  route: Route | null
-  turnIndex: number
-  sqlRowsCount: number
-  dataset: string
-  citations: Citation[]
-  latencyMs: number
-  stateTrace?: StateTrace | null
-  verifiedExample?: boolean
   status: 'pending' | 'done' | 'error'
+  /** Set once it is answered. */
+  reply: Turn | null
   error?: string | null
-  /** The stored full result has been loaded; rows may still be fewer than
-   * sqlRowsCount if the history store capped them. */
-  fullResultLoaded?: boolean
 }

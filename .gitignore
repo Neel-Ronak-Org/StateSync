@@ -1,37 +1,21 @@
-# .gitignore for StateSync
-# Never commit secrets or generated data to version control.
+# Secrets and settings
+.env
+secrets/
 
-# Secrets
-secrets/*
-!secrets/README.md
+# Data
+/data/
+/backups/
 
 # Python
 __pycache__/
 *.py[cod]
-*.pyo
 .venv/
-.uv/
-*.egg-info/
-dist/
-build/
+.pytest_cache/
+.ruff_cache/
 
-# IDE
+# Editors and systems
 .vscode/
 .idea/
 *.swp
-*.swo
-
-# Docker volumes (local dev)
-postgres_data/
-ollama_data/
-
-# Logs
-*.log
-logs/
-
-# OS
 .DS_Store
-Thumbs.db
-
-backups/
-data/
+*.log

@@ -36,14 +36,9 @@ export function BusinessTab({ workspace, onUpdateWorkspace }: BusinessTabProps) 
   return (
     <div className="space-y-6 max-w-2xl py-4">
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <Label htmlFor="business-context" className="text-sm font-medium">
-            About your business
-          </Label>
-          <span className="text-xs text-muted-foreground">
-            Version {workspace.context_version}
-          </span>
-        </div>
+        <Label htmlFor="business-context" className="text-sm font-medium">
+          About your business
+        </Label>
         <Textarea
           id="business-context"
           aria-label="About your business"

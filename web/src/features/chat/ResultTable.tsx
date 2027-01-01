@@ -15,21 +15,13 @@ import { cn } from '@/lib/utils'
 interface ResultTableProps {
   rows: Row[]
   columns: string[]
-  sqlRowsCount: number
-  onLoadFullResult?: () => void
-  isLoadingFull?: boolean
-  /** The stored full result was loaded; any remaining gap was never stored. */
-  fullResultLoaded?: boolean
+  /** Rows in the whole result; `rows` may be only the first of them. */
+  rowCount: number
+  onLoadAllRows: () => void
+  isLoading: boolean
 }
 
-export function ResultTable({
-  rows,
-  columns,
-  sqlRowsCount,
-  onLoadFullResult,
-  isLoadingFull,
-  fullResultLoaded = false,
-}: ResultTableProps) {
+export function ResultTable({ rows, columns, rowCount, onLoadAllRows, isLoading }: ResultTableProps) {
   const [showAll, setShowAll] = useState(false)
 
   // Determine numeric columns by checking the first row with a defined value
@@ -52,8 +44,6 @@ export function ResultTable({
   const displayedRows = showAll ? rows : rows.slice(0, 10)
   const isSingleValue = rows.length === 1 && columns.length === 1
   const singleValue = isSingleValue ? rows[0][columns[0]] : null
-
-  const isTruncated = sqlRowsCount > rows.length
 
   return (
     <div className="space-y-3">
@@ -113,22 +103,12 @@ export function ResultTable({
       {/* Pagination toggle and caption */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <div>
-          {isTruncated ? (
+          {rowCount > rows.length ? (
             <div className="flex items-center gap-2">
-              <span>
-                Showing {rows.length} of {sqlRowsCount} rows
-                {fullResultLoaded && ' (the rest was not stored)'}
-              </span>
-              {onLoadFullResult && !fullResultLoaded && (
-                <Button
-                  variant="outline"
-                  size="xs"
-                  onClick={onLoadFullResult}
-                  disabled={isLoadingFull}
-                >
-                  {isLoadingFull ? 'Loading…' : 'Load full result'}
-                </Button>
-              )}
+              <span>Showing {rows.length} of {rowCount} rows</span>
+              <Button variant="outline" size="xs" onClick={onLoadAllRows} disabled={isLoading}>
+                {isLoading ? 'Loading…' : 'Load full result'}
+              </Button>
             </div>
           ) : (
             <span>{rows.length === 1 ? '1 row' : `${rows.length} rows`}</span>

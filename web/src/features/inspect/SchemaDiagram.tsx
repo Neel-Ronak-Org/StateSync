@@ -104,11 +104,6 @@ export function SchemaDiagram({ graph, highlighted = [], columns = 3 }: SchemaDi
           )
         })}
       </div>
-      {graph.tables_total > graph.tables.length && (
-        <p className="mt-3 text-xs text-muted-foreground">
-          Showing {graph.tables.length} of {graph.tables_total} tables.
-        </p>
-      )}
     </div>
   )
 }

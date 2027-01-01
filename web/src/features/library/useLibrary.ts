@@ -4,12 +4,12 @@ import { api } from '@/api/client'
 
 const DOCUMENT_POLL_MS = 3000
 
-/** Library folders (only fetched when signed in), with create, rename and delete. */
+/** The document folders, with create, rename and delete. */
 export function useFolders() {
   const queryClient = useQueryClient()
   const query = useQuery({
     queryKey: ['library-folders'],
-    queryFn: () => api.libraryFolders(),
+    queryFn: () => api.folders(),
     staleTime: 10_000,
   })
   const refresh = () => {
@@ -45,7 +45,7 @@ export function useDocuments(folderId: string | null) {
   const queryClient = useQueryClient()
   const query = useQuery({
     queryKey: ['library-documents', folderId],
-    queryFn: () => api.libraryDocuments(folderId!),
+    queryFn: () => api.documents(folderId!),
     enabled: Boolean(folderId),
     refetchInterval: (q) =>
       q.state.data?.documents.some((d) => d.status === 'processing') ? DOCUMENT_POLL_MS : false,

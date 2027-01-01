@@ -1,40 +1,45 @@
+import type { Workspace } from '@/api/types'
 import { Button } from '@/components/ui/button'
-import { RUNTIME_SUGGESTIONS } from '@/config'
-import { useDatasetLabel } from '@/features/library/useConnections'
 
-/** Shown when the deployment names no suggested questions (config/suggestions.json). */
-const GENERAL_SUGGESTIONS = [
+/** Offered when the workspace has no questions of its own. */
+const GENERAL_QUESTIONS = [
   'Which tables does this database hold, and what do they describe?',
   'What do the documents in this workspace cover?',
 ]
 
 interface EmptyStateProps {
-  dataset: string
+  workspace: Workspace | null
   onSelectSuggestion: (question: string) => void
 }
 
-export function EmptyState({ dataset, onSelectSuggestion }: EmptyStateProps) {
-  const suggestions = RUNTIME_SUGGESTIONS ?? GENERAL_SUGGESTIONS
-  const label = useDatasetLabel([dataset])
-
+export function EmptyState({ workspace, onSelectSuggestion }: EmptyStateProps) {
+  if (!workspace) {
+    return (
+      <p className="py-8 text-sm text-muted-foreground">
+        Create a <a href="#/workspaces" className="text-primary underline-offset-4 hover:underline">workspace</a> first:
+        a question is asked about its database and its documents.
+      </p>
+    )
+  }
+  const questions = workspace.suggestions.length ? workspace.suggestions : GENERAL_QUESTIONS
   return (
     <div className="flex flex-col items-start gap-4 py-8">
       <div>
         <h2 className="text-lg font-semibold tracking-tight">Ask about your data</h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          Questions are answered from the <strong className="font-semibold text-foreground">{label(dataset)}</strong> database
-          and this workspace's documents.
+        <p className="mt-1 text-sm text-muted-foreground">
+          Questions are answered from the database and the documents of{' '}
+          <strong className="font-semibold text-foreground">{workspace.name}</strong>.
         </p>
       </div>
-      <div className="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2 mt-2">
-        {suggestions.map((suggestion) => (
+      <div className="mt-2 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
+        {questions.map((question) => (
           <Button
-            key={suggestion}
+            key={question}
             variant="outline"
-            onClick={() => onSelectSuggestion(suggestion)}
-            className="h-auto w-full justify-start whitespace-normal py-2.5 px-3 text-left text-xs font-normal leading-snug"
+            onClick={() => onSelectSuggestion(question)}
+            className="h-auto w-full justify-start px-3 py-2.5 text-left text-xs leading-snug font-normal whitespace-normal"
           >
-            {suggestion}
+            {question}
           </Button>
         ))}
       </div>

@@ -1,21 +1,19 @@
 """
-parser/server.py
 The upload parser: turns an uploaded file into plain text, page by page. Nothing else.
 
 WHY THIS IS ITS OWN SERVICE. An uploaded PDF is the most hostile input StateSync accepts: PDF parsers have a
 long history of crashes, runaway memory and near-infinite loops on crafted files. So parsing happens here, in
 a container that
-  - sits on an internal-only network (parser_net) that reaches neither the internet nor the databases, and
-    is only reachable from the orchestrator;
+  - sits on an internal-only network that reaches neither the internet nor the databases, and
+    is only reachable from the backend;
   - holds no credentials and no secrets, runs as a non-root user on a read-only filesystem with every Linux
     capability dropped;
   - parses each PDF in a fresh child process with an address-space limit, a CPU-time limit and a wall-clock
     timeout, so a hostile file can at worst kill its own child, never the service.
-The limits come from [library] in config/statesync.toml (mounted read-only).
 
 API (HTTP, JSON out):
   GET  /health  -> {"ok": true}
-  POST /parse   body = the file's bytes, Content-Type = one of [library].content_types, Content-Length required.
+  POST /parse   body = the file's bytes, Content-Type = one of CONTENT_TYPES, Content-Length required.
                 200 {"ok": true, "pages": [{"page": 1, "text": "..."}, ...]}
                     (a text or Markdown file is one entry with "page": null)
                 4xx {"ok": false, "error": "<code>", "message": "..."}
@@ -41,19 +39,22 @@ import os
 import queue
 import resource
 import time
-import tomllib
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from typing import Any
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("parser")
 
-_CONFIG_DIR = Path(os.environ.get("CONFIG_DIR", "/app/config"))
-LIMITS: dict[str, Any] = tomllib.loads((_CONFIG_DIR / "statesync.toml").read_text())["library"]
 _MB = 1024 * 1024
+MAX_UPLOAD_BYTES = 20 * _MB
+MAX_PAGES = 600
+MAX_CHARS = 2_000_000       # text kept from one file
+TIMEOUT_S = 60              # for one file
+CPU_S = 60
+MEMORY_MB = 768
 _PDF = "application/pdf"
+CONTENT_TYPES = (_PDF, "text/plain", "text/markdown")
 _POLL_S = 0.2
 _DIED_MESSAGE = "The PDF could not be read within the parser's limits."
 
@@ -74,14 +75,14 @@ def parse_text(data: bytes) -> list[dict[str, Any]]:
     text = clean(data.decode("utf-8", errors="replace"))
     if not text:
         raise ParseError("no_text", "The file contains no text.")
-    return [{"page": None, "text": text[: LIMITS["max_chars"]]}]
+    return [{"page": None, "text": text[: MAX_CHARS]}]
 
 
 def _opens_without_password(reader: Any) -> bool:
     """Whether an encrypted PDF opens with the empty user password (permission flags only)."""
     try:
         return bool(reader.decrypt(""))  # PasswordType.NOT_DECRYPTED is 0
-    except Exception:  # noqa: BLE001 -- an unsupported or broken encryption is simply "needs a password"
+    except Exception:
         return False
 
 
@@ -101,23 +102,23 @@ def parse_pdf(data: bytes) -> list[dict[str, Any]]:
         raise
     except (PdfReadError, ValueError, KeyError, TypeError, OSError) as exc:
         raise ParseError("unreadable", f"The PDF could not be read ({type(exc).__name__}).") from exc
-    if count > LIMITS["max_pages"]:
-        raise ParseError("too_many_pages", f"The PDF has {count} pages; the limit is {LIMITS['max_pages']}.")
+    if count > MAX_PAGES:
+        raise ParseError("too_many_pages", f"The PDF has {count} pages; the limit is {MAX_PAGES}.")
 
     pages: list[dict[str, Any]] = []
     total = 0
     for number, page in enumerate(reader.pages, start=1):
         try:
             text = clean(page.extract_text() or "")
-        except Exception:  # noqa: BLE001 -- one bad page must not lose the rest
+        except Exception:
             logger.warning("page %d could not be read; skipped", number)
             continue
         if not text:
             continue
-        text = text[: max(0, LIMITS["max_chars"] - total)]
+        text = text[: max(0, MAX_CHARS - total)]
         total += len(text)
         pages.append({"page": number, "text": text})
-        if total >= LIMITS["max_chars"]:
+        if total >= MAX_CHARS:
             break
     if not pages:
         raise ParseError("no_text", "No text was found in the PDF (a scanned PDF needs OCR, which is not supported).")
@@ -129,9 +130,9 @@ def parse_pdf(data: bytes) -> list[dict[str, Any]]:
 def _apply_limits(results: multiprocessing.Queue) -> bool:
     """Set this child's memory and CPU limits; on failure report it and return False."""
     try:
-        memory = LIMITS["parse_memory_mb"] * _MB
+        memory = MEMORY_MB * _MB
         resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
-        cpu = LIMITS["parse_cpu_s"]
+        cpu = CPU_S
         resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu))
     except (ValueError, OSError):
         # Fail closed: never parse a PDF without the limits (macOS, for one,
@@ -151,13 +152,14 @@ def _child(data: bytes, results: multiprocessing.Queue) -> None:
         results.put({"ok": False, "error": exc.code, "message": exc.message})
     except MemoryError:
         results.put({"ok": False, "error": "unreadable", "message": "The PDF needs more memory than allowed."})
-    except Exception as exc:  # noqa: BLE001 -- report, never crash silently
-        results.put({"ok": False, "error": "unreadable", "message": f"The PDF could not be read ({type(exc).__name__})."})
+    except Exception as exc:
+        results.put({"ok": False, "error": "unreadable",
+                     "message": f"The PDF could not be read ({type(exc).__name__})."})
 
 
 def parse_pdf_isolated(data: bytes) -> dict[str, Any]:
     """Parse in a fresh child process with memory, CPU and wall-clock limits."""
-    return _run_child(_child, (data,), time.monotonic() + LIMITS["parse_timeout_s"])
+    return _run_child(_child, (data,), time.monotonic() + TIMEOUT_S)
 
 
 def _run_child(target: Any, args: tuple, deadline: float) -> dict[str, Any]:
@@ -206,18 +208,18 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args: Any) -> None:  # route through logging, no client data
         logger.info("%s %s", self.command, self.path)
 
-    def do_GET(self) -> None:  # noqa: N802 -- http.server naming
+    def do_GET(self) -> None:
         if self.path == "/health":
             self._send(HTTPStatus.OK, {"ok": True})
         else:
             self._fail(HTTPStatus.NOT_FOUND, "not_found", "Unknown path.")
 
-    def do_POST(self) -> None:  # noqa: N802 -- http.server naming
+    def do_POST(self) -> None:
         if self.path != "/parse":
             self._fail(HTTPStatus.NOT_FOUND, "not_found", "Unknown path.")
             return
         content_type = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
-        if content_type not in LIMITS["content_types"]:
+        if content_type not in CONTENT_TYPES:
             self._fail(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "unsupported_type",
                        "Only PDF, plain-text and Markdown files are supported.")
             return
@@ -226,9 +228,9 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             self._fail(HTTPStatus.LENGTH_REQUIRED, "too_large", "Content-Length is required.")
             return
-        if length <= 0 or length > LIMITS["max_upload_bytes"]:
+        if length <= 0 or length > MAX_UPLOAD_BYTES:
             self._fail(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "too_large",
-                       f"Files must be between 1 byte and {LIMITS['max_upload_bytes'] // _MB} MB.")
+                       f"Files must be between 1 byte and {MAX_UPLOAD_BYTES // _MB} MB.")
             return
         data = self.rfile.read(length)
 
@@ -250,7 +252,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main() -> None:
     port = int(os.environ.get("PARSER_PORT", "8095"))
-    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)  # noqa: S104 -- internal network only
+    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     logger.info("parser listening on %d", port)
     server.serve_forever()
 

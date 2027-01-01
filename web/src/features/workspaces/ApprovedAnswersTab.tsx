@@ -2,17 +2,17 @@ import { Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { ApiError } from '@/api/client'
-import type { ExampleInfo } from '@/api/types'
+import type { Example } from '@/api/types'
 import { Button } from '@/components/ui/button'
 
 interface ApprovedAnswersTabProps {
-  examples: ExampleInfo[]
+  examples: Example[]
   onRemoveExample: (question: string) => Promise<unknown>
 }
 
 /**
- * The workspace's approved answers: questions whose SQL the owner marked correct (thumbs-up in Ask, or
- * pinning an answer). The same question asked again runs that SQL as is and is labelled "Verified".
+ * The workspace's approved answers: questions whose SQL someone marked correct with a thumbs-up in Ask. The same
+ * question asked again runs that SQL as it is and is labelled "Verified".
  */
 export function ApprovedAnswersTab({ examples, onRemoveExample }: ApprovedAnswersTabProps) {
   const handleRemove = async (question: string) => {

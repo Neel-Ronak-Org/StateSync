@@ -1,6 +1,6 @@
-/**
- * Formatting helpers for numbers and relative times.
- */
+/** How numbers, times and names are written on the screen. */
+
+import type { Route } from '@/api/types'
 
 const numberFormatter = new Intl.NumberFormat('en-US')
 
@@ -50,19 +50,19 @@ export function formatRelativeTime(dateInput: string | number | Date): { relativ
   return { relative: date.toLocaleDateString(), absolute }
 }
 
-export function formatInterval(seconds: number): string {
-  if (seconds < 60) {
-    return `${Math.round(seconds)} s`
-  }
-  if (seconds < 3600) {
-    const mins = Math.round(seconds / 60)
-    return `${mins} min`
-  }
-  if (seconds < 86400) {
-    const hours = Math.round(seconds / 3600)
-    return `${hours} h`
-  }
-  const days = Math.round(seconds / 86400)
-  return `${days} d`
+export const ROUTE_LABEL: Record<Route, string> = {
+  sql: 'Database',
+  docs: 'Documents',
+  hybrid: 'Database + documents',
+  neither: 'Neither source',
 }
 
+/** "Boeing 2022 10-K, p. 12" */
+export function pageLabel({ title, page }: { title: string; page: number | null }): string {
+  return page === null ? title : `${title}, p. ${page}`
+}
+
+export function formatMs(ms: number | null | undefined): string {
+  if (ms == null || !Number.isFinite(ms)) return '—'
+  return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`
+}

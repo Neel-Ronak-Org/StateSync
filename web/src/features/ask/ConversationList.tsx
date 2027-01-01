@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 
-import type { SessionSummary } from '@/api/types'
+import type { ConversationSummary, Workspace } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -13,23 +13,30 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useDatasetLabel } from '@/features/library/useConnections'
 import { formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 interface ConversationListProps {
-  sessions: SessionSummary[]
+  conversations: ConversationSummary[]
+  workspaces: Workspace[]
   isLoading: boolean
   activeSessionId: string
-  onSelect: (sessionId: string) => void
+  onOpen: (sessionId: string) => void
   onNewChat: () => void
   onDelete: (sessionId: string) => Promise<void>
 }
 
-/** The Ask page's left pane (web/DESIGN.md §7): conversations, newest first, each deletable. */
-export function ConversationList({ sessions, isLoading, activeSessionId, onSelect, onNewChat, onDelete }: ConversationListProps) {
-  const [pending, setPending] = useState<SessionSummary | null>(null)
-  const datasetLabel = useDatasetLabel(sessions.map((s) => s.target_schema))
+/** The Ask page's left pane: conversations, newest first, each with the workspace it was held in. */
+export function ConversationList({
+  conversations,
+  workspaces,
+  isLoading,
+  activeSessionId,
+  onOpen,
+  onNewChat,
+  onDelete,
+}: ConversationListProps) {
+  const [pending, setPending] = useState<ConversationSummary | null>(null)
   const [deleting, setDeleting] = useState(false)
 
   const confirmDelete = async () => {
@@ -55,13 +62,14 @@ export function ConversationList({ sessions, isLoading, activeSessionId, onSelec
       </div>
       <nav aria-label="Conversations" className="flex-1 space-y-0.5 overflow-y-auto p-2">
         {isLoading && Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-11 rounded-lg" />)}
-        {!isLoading && sessions.length === 0 && (
+        {!isLoading && conversations.length === 0 && (
           <p className="px-2 py-6 text-center text-xs text-muted-foreground">No conversations yet.</p>
         )}
         <AnimatePresence initial={false}>
-          {sessions.map((s) => {
+          {conversations.map((s) => {
             const active = s.session_id === activeSessionId
-            const { relative, absolute } = formatRelativeTime(s.last_activity || s.started_at)
+            const workspace = workspaces.find((w) => w.workspace_id === s.workspace_id)
+            const { relative, absolute } = formatRelativeTime(s.last_activity)
             return (
               <motion.div
                 key={s.session_id}
@@ -78,16 +86,16 @@ export function ConversationList({ sessions, isLoading, activeSessionId, onSelec
                 {active && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-primary" />}
                 <button
                   type="button"
-                  aria-label={s.first_query}
+                  aria-label={s.first_question}
                   aria-current={active ? 'true' : undefined}
-                  title={s.first_query}
-                  onClick={() => onSelect(s.session_id)}
+                  title={s.first_question}
+                  onClick={() => onOpen(s.session_id)}
                   className="min-w-0 flex-1 rounded-lg px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <span className="block truncate text-xs font-medium text-foreground">{s.first_query}</span>
+                  <span className="block truncate text-xs font-medium text-foreground">{s.first_question}</span>
                   <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                     <span title={absolute}>{relative}</span>
-                    {s.target_schema && <span>· {datasetLabel(s.target_schema)}</span>}
+                    {workspace && <span className="truncate">· {workspace.name}</span>}
                   </span>
                 </button>
                 <Button
@@ -113,7 +121,7 @@ export function ConversationList({ sessions, isLoading, activeSessionId, onSelec
               Its questions and answers are removed.
             </DialogDescription>
           </DialogHeader>
-          {pending && <p className="truncate rounded-md bg-muted px-3 py-2 text-xs">{pending.first_query}</p>}
+          {pending && <p className="truncate rounded-md bg-muted px-3 py-2 text-xs">{pending.first_question}</p>}
           <DialogFooter>
             <Button variant="outline" onClick={() => setPending(null)}>Cancel</Button>
             <Button variant="destructive" onClick={() => void confirmDelete()} disabled={deleting}>Delete</Button>

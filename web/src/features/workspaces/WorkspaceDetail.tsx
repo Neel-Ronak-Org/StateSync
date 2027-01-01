@@ -28,10 +28,10 @@ import { OverviewTab } from '@/features/workspaces/OverviewTab'
 import { SchemaTab } from '@/features/inspect/SchemaTab'
 import {
   useApproveWorkspace,
-  useCatalog,
   useDefinitions,
   useDraftStatus,
   useExamples,
+  useNotes,
   useWorkspace,
 } from '@/features/workspaces/useWorkspaces'
 
@@ -49,7 +49,7 @@ export function WorkspaceDetail({
   onDeleteWorkspace,
 }: WorkspaceDetailProps) {
   const { workspace, isLoading, isError, error, updateWorkspace } = useWorkspace(workspaceId)
-  const { catalog, updateDescriptions } = useCatalog(workspaceId)
+  const { notes, saveNotes } = useNotes(workspaceId)
   const { definitions, addDefinitions, deleteDefinition } = useDefinitions(workspaceId)
   const { job: draftJob, startDraft } = useDraftStatus(workspaceId)
   const { approve } = useApproveWorkspace(workspaceId)
@@ -70,7 +70,7 @@ export function WorkspaceDetail({
   }
 
   if (isError || !workspace) {
-    // A 404 means it is gone (or someone else's); anything else may pass.
+    // A 404 means it is gone; anything else may pass.
     const missing = !isError || (error instanceof ApiError && error.status === 404)
     return (
       <div className="flex h-72 flex-col items-center justify-center p-8 text-center space-y-4">
@@ -160,7 +160,7 @@ export function WorkspaceDetail({
           </TabsList>
 
           <TabsContent value="overview" className="outline-none">
-            <OverviewTab workspace={workspace} catalog={catalog} onOpenTab={setActiveTab} />
+            <OverviewTab workspace={workspace} notes={notes} onOpenTab={setActiveTab} />
           </TabsContent>
 
           <TabsContent value="business" className="outline-none">
@@ -169,11 +169,11 @@ export function WorkspaceDetail({
 
           <TabsContent value="knowledge" className="outline-none">
             <KnowledgeTab
-              catalog={catalog}
+              notes={notes}
               definitions={definitions}
               draftJob={draftJob}
               onStartDraft={startDraft}
-              onSaveDescriptions={updateDescriptions}
+              onSaveNotes={saveNotes}
               onAddDefinition={addDefinitions}
               onDeleteDefinition={deleteDefinition}
               onApprove={approve}

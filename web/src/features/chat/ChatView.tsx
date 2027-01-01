@@ -9,6 +9,7 @@ import { InspectorDialog } from '@/features/inspect/InspectorDialog'
 import { EmptyState } from '@/features/chat/EmptyState'
 import { TurnItem } from '@/features/chat/TurnItem'
 import { copyToClipboard } from '@/lib/clipboard'
+import type { Workspace } from '@/api/types'
 import type { ChatTurn } from '@/types/chat'
 
 interface ChatViewProps {
@@ -17,10 +18,9 @@ interface ChatViewProps {
   onRetry: (turn: ChatTurn) => void
   onUpdateTurn: (turnId: string, updates: Partial<ChatTurn>) => void
   isPending: boolean
-  dataset: string
+  workspace: Workspace | null
   devMode: boolean
-  sessionId: string
-  /** Rendered in the header before "Copy conversation" (the dataset picker). */
+  /** Shown in the header before "Copy conversation" (the workspace picker). */
   headerExtra?: ReactNode
 }
 
@@ -30,9 +30,8 @@ export function ChatView({
   onRetry,
   onUpdateTurn,
   isPending,
-  dataset,
+  workspace,
   devMode,
-  sessionId,
   headerExtra,
 }: ChatViewProps) {
   const [activeDetailsTurn, setActiveDetailsTurn] = useState<ChatTurn | null>(null)
@@ -60,10 +59,10 @@ export function ChatView({
     }
     const blocks: string[] = []
     for (const turn of turns) {
-      if (turn.status === 'error') continue
-      let block = `## ${turn.question}\n\n${turn.answer}`
-      if (turn.sql) {
-        block += `\n\n\`\`\`sql\n${turn.sql}\n\`\`\``
+      if (!turn.reply) continue
+      let block = `## ${turn.question}\n\n${turn.reply.answer}`
+      if (turn.reply.sql) {
+        block += `\n\n\`\`\`sql\n${turn.reply.sql}\n\`\`\``
       }
       blocks.push(block)
     }
@@ -98,7 +97,7 @@ export function ChatView({
       <main ref={scrollRef} className="flex-1 overflow-y-auto px-6">
         <div className="mx-auto w-full max-w-3xl py-6 flex flex-col gap-6">
           {turns.length === 0 ? (
-            <EmptyState dataset={dataset} onSelectSuggestion={onSend} />
+            <EmptyState workspace={workspace} onSelectSuggestion={onSend} />
           ) : (
             turns.map((turn) => (
               <TurnItem
@@ -112,7 +111,6 @@ export function ChatView({
                 }}
                 onRetry={onRetry}
                 onUpdateTurn={onUpdateTurn}
-                sessionId={sessionId}
               />
             ))
           )}
@@ -128,12 +126,12 @@ export function ChatView({
 
       {/* Details panel */}
       <DetailsSheet
-        turn={activeDetailsTurn}
+        reply={activeDetailsTurn?.reply ?? null}
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
         devMode={devMode}
       />
-      <InspectorDialog turn={inspectTurn} open={inspectOpen} onOpenChange={setInspectOpen} />
+      <InspectorDialog reply={inspectTurn?.reply ?? null} open={inspectOpen} onOpenChange={setInspectOpen} />
     </div>
   )
 }

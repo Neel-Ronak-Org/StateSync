@@ -13,7 +13,7 @@ interface AppShellProps {
   children: ReactNode
 }
 
-/** Rail + the current page, which glides in when the route changes (web/DESIGN.md §3). */
+/** Rail + the current page, which glides in when the route changes. */
 export function AppShell({ route, onNavigate, devMode, onToggleDevMode, onSignOut, children }: AppShellProps) {
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background">

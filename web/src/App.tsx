@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { MotionConfig } from 'motion/react'
 import { toast } from 'sonner'
@@ -14,7 +14,7 @@ import { WorkspacePicker } from '@/features/shell/WorkspacePicker'
 import { useWorkspaces } from '@/features/workspaces/useWorkspaces'
 import { WorkspaceDetail } from '@/features/workspaces/WorkspaceDetail'
 import { WorkspacesView } from '@/features/workspaces/WorkspacesView'
-import { AUTH_EXPIRED_EVENT, clearSignedIn, isSignedIn, markSignedIn, takeLegacyToken } from '@/lib/auth'
+import { AUTH_EXPIRED_EVENT, clearSignedIn, isSignedIn } from '@/lib/auth'
 import { hashFor, routeFromHash, workspaceIdFromHash, type AppRoute } from '@/lib/route'
 import { KEYS, readStored, writeStored } from '@/lib/storage'
 
@@ -25,11 +25,7 @@ function getStoredDevMode(): boolean {
 export default function App() {
   const queryClient = useQueryClient()
   const [signedIn, setSignedIn] = useState<boolean>(isSignedIn)
-  // A token an older version left in localStorage: exchanged for a session cookie once, then gone.
-  const [legacyToken] = useState<string | null>(takeLegacyToken)
-  const [migrating, setMigrating] = useState<boolean>(Boolean(legacyToken))
   const [sessionExpiredMessage, setSessionExpiredMessage] = useState<string | null>(null)
-  const isSubmittingSignInRef = useRef(false)
 
   const [hash, setHash] = useState(() => window.location.hash)
   const [route, setRoute] = useState<AppRoute>(() => routeFromHash(window.location.hash))
@@ -57,30 +53,13 @@ export default function App() {
 
   useEffect(() => {
     const handleAuthExpired = () => {
-      // While the sign-in form is submitting, its own 401 message wins.
-      if (isSubmittingSignInRef.current) return
       clearSignedIn()
       setSignedIn(false)
-      setSessionExpiredMessage('Your session expired or the token is invalid. Sign in again.')
+      setSessionExpiredMessage('Your session has ended. Please sign in again.')
     }
     window.addEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired)
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired)
   }, [])
-
-  useEffect(() => {
-    if (!legacyToken) return
-    api
-      .signIn(legacyToken)
-      .then((session) => {
-        markSignedIn(session.principal_id)
-        setSignedIn(true)
-      })
-      .catch(() => {
-        clearSignedIn()
-        setSignedIn(false)
-      })
-      .finally(() => setMigrating(false))
-  }, [legacyToken])
 
   const {
     workspaces,
@@ -109,45 +88,32 @@ export default function App() {
     writeStored(KEYS.workspace, next)
   }, [workspacesLoaded, activeWorkspaceId, activeWorkspace, workspaces])
 
-  const dataset = activeWorkspace?.target_schema ?? ''
+  // A past conversation belongs to a workspace: opening it goes there.
+  const showWorkspace = useCallback((id: string) => {
+    setActiveWorkspaceId(id)
+    writeStored(KEYS.workspace, id)
+  }, [])
 
-  // Opening a past conversation moves to the workspace on its database: a workspace answers only there.
-  const handleConversationDataset = useCallback((next: string) => {
-    if (activeWorkspace && next === activeWorkspace.target_schema) return
-    const ws = workspaces.find((w) => w.target_schema === next)
-    if (ws) {
-      setActiveWorkspaceId(ws.workspace_id)
-      writeStored(KEYS.workspace, ws.workspace_id)
-    }
-  }, [activeWorkspace, workspaces])
+  const conversation = useConversation({ workspaceId: activeWorkspace?.workspace_id ?? null, onWorkspaceChange: showWorkspace })
 
-  const conversation = useConversation({
-    dataset,
-    workspaceId: activeWorkspaceId,
-    onDatasetChange: handleConversationDataset,
-  })
-
-  const sessionsQuery = useQuery({
-    queryKey: ['sessions', signedIn],
-    queryFn: () => api.sessions(),
+  const conversationsQuery = useQuery({
+    queryKey: ['conversations'],
+    queryFn: () => api.conversations(),
     enabled: signedIn,
   })
-  const sessions = sessionsQuery.data?.sessions ?? []
 
   const handleSelectWorkspace = (wsId: string) => {
     const ws = workspaces.find((w) => w.workspace_id === wsId)
     if (!ws) return
     if (wsId === activeWorkspaceId) return
-    setActiveWorkspaceId(wsId)
-    writeStored(KEYS.workspace, wsId)
+    showWorkspace(wsId)
     conversation.newChat()
     if (route === 'ask') toast.info(`Switched to ${ws.name}. Started a new conversation.`)
   }
 
   const handleAskInWorkspace = (wsId: string) => {
     const ws = workspaces.find((w) => w.workspace_id === wsId)
-    setActiveWorkspaceId(wsId)
-    writeStored(KEYS.workspace, wsId)
+    showWorkspace(wsId)
     conversation.newChat()
     if (ws) toast.info(`Switched to ${ws.name}. Started a new conversation.`)
     navigate('ask')
@@ -171,31 +137,29 @@ export default function App() {
   }
 
   const handleSignOut = () => {
-    // Clear the HttpOnly cookie server-side; signed out locally either way.
+    // The server clears the cookie; signed out here either way.
     void api.signOut().catch(() => undefined)
     clearSignedIn()
     setSignedIn(false)
     setSessionExpiredMessage(null)
   }
 
-  const handleSelectSession = async (selectedId: string) => {
-    await conversation.openSession(selectedId)
+  const handleOpenConversation = async (selectedId: string) => {
+    await conversation.open(selectedId)
     if (route !== 'ask') navigate('ask')
   }
 
-  const handleDeleteSession = async (sessionId: string) => {
+  const handleDeleteConversation = async (sessionId: string) => {
     try {
-      await api.deleteSession(sessionId)
+      await api.deleteConversation(sessionId)
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Failed to delete the conversation.')
+      toast.error(err instanceof ApiError ? err.message : 'The conversation could not be deleted.')
       throw err
     }
     if (sessionId === conversation.sessionId) conversation.newChat()
-    await queryClient.invalidateQueries({ queryKey: ['sessions'] })
+    await queryClient.invalidateQueries({ queryKey: ['conversations'] })
     toast.success('Conversation deleted')
   }
-
-  if (migrating) return null
 
   if (!signedIn) {
     return (
@@ -206,12 +170,6 @@ export default function App() {
           queryClient.invalidateQueries()
         }}
         sessionExpiredMessage={sessionExpiredMessage}
-        onAttemptStart={() => {
-          isSubmittingSignInRef.current = true
-        }}
-        onAttemptEnd={() => {
-          isSubmittingSignInRef.current = false
-        }}
       />
     )
   }
@@ -236,13 +194,14 @@ export default function App() {
         {route === 'ask' && (
           <AskView
             conversation={conversation}
-            sessions={sessions}
-            sessionsLoading={sessionsQuery.isLoading}
-            onSelectSession={(id) => void handleSelectSession(id)}
-            onDeleteSession={handleDeleteSession}
-            dataset={dataset}
+            conversations={conversationsQuery.data?.conversations ?? []}
+            conversationsLoading={conversationsQuery.isLoading}
+            onOpen={(id) => void handleOpenConversation(id)}
+            onDelete={handleDeleteConversation}
+            workspaces={workspaces}
+            workspace={activeWorkspace}
             devMode={devMode}
-            datasetPicker={picker}
+            picker={picker}
           />
         )}
         {route === 'library' && <LibraryView />}

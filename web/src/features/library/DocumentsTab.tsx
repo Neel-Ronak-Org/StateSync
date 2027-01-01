@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useFolders, useWorkspaceFolders } from '@/features/library/useLibrary'
 
-/** A workspace's Documents tab (web/DESIGN.md §6b): which library folders its questions may search. */
+/** A workspace's Documents tab: which library folders its questions may search. */
 export function DocumentsTab({ workspaceId }: { workspaceId: string }) {
   const folders = useFolders()
   const chosen = useWorkspaceFolders(workspaceId)

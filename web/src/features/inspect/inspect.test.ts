@@ -1,70 +1,76 @@
 import { describe, expect, it } from 'vitest'
 
-import type { InspectPassage, RetrievalTrace, SchemaGraph, StateTrace } from '@/api/types'
+import type { Passage, SchemaGraph, Trace } from '@/api/types'
 import {
-  costRows, documentsOf, formatMs, layoutTables, passageLabel, pathRoute, rankRows, ranksBy, routeProbabilities, stepsFor,
-  tablesUsed, windowChanges,
+  costRows, documentsOf, layoutTables, movedIn, rankRows, routeProbabilities, stepsOf, stepTimes, tablesUsed,
 } from '@/features/inspect/inspect'
 
-const p = (id: string, score: number, jev: number | null, searched: number, final: number, doc = 'd1'): InspectPassage => ({
-  chunk_id: id, document_id: doc, title: doc === 'd1' ? 'ACME 2022 10K' : 'ACME 2021 10K', page: 3, score,
-  jev_score: jev, rank_searched: searched, rank_final: final,
+const passage = (id: string, relevance: number | null, searched: number, doc = 'd1'): Passage => ({
+  passage_id: id, document_id: doc, title: doc === 'd1' ? 'ACME 2022 10-K' : 'ACME 2021 10-K', page: 3, score: 0.7,
+  content: 'text', relevance, rank_searched: searched,
 })
+const passages = [passage('c', 0.95, 3), passage('a', 0.6, 1, 'd2'), passage('b', 0.1, 2)]
 
-const rt: RetrievalTrace = {
-  search_text: 'q', settings: { window: 2, candidates: 25 }, round1: [], narrowed_to: [],
-  passages: [p('c', 0.6, 0.95, 3, 1), p('a', 0.7, 0.6, 1, 2, 'd2'), p('b', 0.8, 0.1, 2, 3)],
-  jev: { scored: 3, failed: 0, ms: 40 }, ms: { search: 120, jev: 40 },
+const empty: Trace = {
+  verified: false, caveats: [], figures: null, explanation: null, router: {}, database_part: '', documents_part: '',
+  samples: [], failures: [], search: null, passages: [], model_calls: [], steps: [],
+}
+const searched: Trace = {
+  ...empty,
+  passages,
+  router: { probabilities: { sql: 0.1, docs: 0.7, both: 0.15, neither: 0.05 } },
+  search: { text: 'q', read: 2, first_round: [], scored: 3, ms: { search: 120, order: 40 } },
+  model_calls: [{ role: 'answer', model: 'gpt-oss-120b', tokens_in: 4000, tokens_out: 300, ms: 2500 }],
+  steps: [{ name: 'question', ms: 1 }, { name: 'route', ms: 900 }, { name: 'documents', ms: 160 }, { name: 'answer', ms: 2510 }],
 }
 
-describe('routes and steps', () => {
-  it('maps the trace route, with anything else as neither', () => {
-    expect(pathRoute({ route: 'docs' } as StateTrace)).toBe('docs')
-    expect(pathRoute({ route: null } as StateTrace)).toBe('neither')
-    expect(pathRoute(null)).toBe('neither')
+describe('steps', () => {
+  it('lists what ran for each route', () => {
+    expect(stepsOf({ route: 'sql', trace: empty })).toEqual(['router', 'database', 'writer'])
+    expect(stepsOf({ route: 'docs', trace: searched })).toEqual(['router', 'search', 'order', 'writer'])
+    expect(stepsOf({ route: 'neither', trace: empty })).toEqual(['router', 'writer'])
   })
-  it('lists the steps of each route', () => {
-    expect(stepsFor('sql', false)).toEqual(['router', 'sql', 'writer'])
-    expect(stepsFor('docs', true)).toEqual(['router', 'search', 'rerank', 'writer'])
-    expect(stepsFor('hybrid', false)).toEqual(['router', 'sql', 'search', 'writer'])
-    expect(stepsFor('neither', true)).toEqual(['router', 'writer'])
+  it('shows the documents when the database could not answer and they were searched instead', () => {
+    expect(stepsOf({ route: 'sql', trace: searched })).toEqual(['router', 'database', 'search', 'order', 'writer'])
   })
-})
-
-describe('ranks', () => {
-  it('ranks by a score, highest first, null without one', () => {
-    const ranks = ranksBy([...rt.passages, { ...p('z', 0.1, null, 4, 4) }], 'jev_score')
-    expect([ranks.get('c'), ranks.get('a'), ranks.get('b'), ranks.get('z')]).toEqual([1, 2, 3, null])
+  it('leaves the ordering out when Jev scored nothing', () => {
+    const trace = { ...searched, search: { ...searched.search!, scored: 0 } }
+    expect(stepsOf({ route: 'docs', trace })).toEqual(['router', 'search', 'writer'])
   })
-  it('gives each candidate its rank at every stage and what the writer reads', () => {
-    const rows = rankRows(rt)
-    expect(rows.map((r) => [r.passage.chunk_id, r.dense, r.jev, r.final, r.read, r.moved])).toEqual([
-      ['c', 3, 1, 1, true, 2], ['a', 2, 2, 2, true, -1], ['b', 1, 3, 3, false, -1],
-    ])
-    expect(windowChanges(rows, 2)).toEqual({ movedIn: 1, movedOut: 1 })
-  })
-  it('groups passages by document in first-seen order', () => {
-    expect(documentsOf(rt.passages)).toEqual([
-      { document_id: 'd1', title: 'ACME 2022 10K', passages: 2, best: 0.8 },
-      { document_id: 'd2', title: 'ACME 2021 10K', passages: 1, best: 0.7 },
-    ])
+  it('adds up the time of each', () => {
+    expect(stepTimes(searched)).toEqual({ router: 901, database: 0, search: 120, order: 40, writer: 2510 })
   })
 })
 
-describe('router probabilities', () => {
-  it('sorts the options and marks the highest', () => {
-    const rows = routeProbabilities({ arm: 'jev_choice', route: 'docs', jev: { probabilities: { sql: 0.1, docs: 0.7, both: 0.15, neither: 0.05 } } })
-    expect(rows.map((r) => [r.option, r.chosen])).toEqual([['docs', true], ['both', false], ['sql', false], ['neither', false]])
-    expect(rows[0].label).toBe('Documents only')
+describe('passages', () => {
+  it('says what the writer reads and how far each passage moved', () => {
+    const rows = rankRows(passages, 2)
+    expect(rows.map((r) => [r.passage.passage_id, r.place, r.read, r.moved])).toEqual([
+      ['c', 1, true, 2], ['a', 2, true, -1], ['b', 3, false, -1],
+    ])
+    expect(movedIn(rows, 2)).toBe(1)
   })
-  it('is empty without Jev', () => {
-    expect(routeProbabilities({ arm: 'llm', route: 'sql' })).toEqual([])
-    expect(routeProbabilities(null)).toEqual([])
+  it('groups them by document in first-seen order', () => {
+    expect(documentsOf(passages)).toEqual([
+      { document_id: 'd1', title: 'ACME 2022 10-K', passages: 2 },
+      { document_id: 'd2', title: 'ACME 2021 10-K', passages: 1 },
+    ])
+  })
+})
+
+describe('router', () => {
+  it('puts the chosen source first', () => {
+    expect(routeProbabilities(searched).map((r) => r.label)).toEqual([
+      'Documents only', 'Both sources', 'Database only', 'Neither source',
+    ])
+  })
+  it('has nothing to show when Jev was not reached', () => {
+    expect(routeProbabilities({ ...empty, router: { unavailable: 'timed out' } })).toEqual([])
   })
 })
 
 const graph: SchemaGraph = {
-  dataset: 'sec', tables_total: 3, edges: [],
+  edges: [],
   tables: [
     { name: 'companies', row_estimate: 31, columns: [{ name: 'ticker', type: 'text', nullable: false, foreign_key: false }] },
     { name: 'annual_metrics', row_estimate: 5000, columns: [
@@ -85,26 +91,15 @@ describe('schema', () => {
     expect(positions.get('companies')).toEqual({ x: 0, y: 0, height: 50 })
     expect(positions.get('annual_metrics')).toEqual({ x: 210, y: 0, height: 70 })
     expect(positions.get('facts')).toEqual({ x: 0, y: 60, height: 30 })
-    expect(width).toBe(410)
-    expect(height).toBe(90)
+    expect([width, height]).toEqual([410, 90])
   })
 })
 
-describe('cost rows and labels', () => {
-  it('lists Jev routing, the model calls, the search and the passage scoring', () => {
-    const trace = {
-      route: 'docs', front_door: { arm: 'jev_choice', route: 'docs', jev: { model: 'jev-1.13', ms: 900 } },
-      calls: [{ role: 'synthesizer', model: 'gpt-oss-120b', tokens_in: 4000, tokens_out: 300, ms: 2500 }],
-      retrieval_trace: rt,
-    } as unknown as StateTrace
-    expect(costRows(trace).map((r) => [r.step, r.calls, r.ms])).toEqual([
-      ['Router (Jev)', 1, 900], ['Answer writer', 1, 2500], ['Documents search', 2, 120], ['Passage scoring (Jev)', 3, 40],
+describe('cost', () => {
+  it("lists Jev's two jobs and every model call", () => {
+    expect(costRows(searched).map((r) => [r.step, r.by, r.ms])).toEqual([
+      ['Choosing the source', 'Jev', 900], ['Ordering 3 passages', 'Jev', 40], ['Writing the answer', 'gpt-oss-120b', 2500],
     ])
-    expect(costRows(null)).toEqual([])
-  })
-  it('formats times and passage labels', () => {
-    expect([formatMs(450), formatMs(2231), formatMs(null)]).toEqual(['450 ms', '2.2 s', '—'])
-    expect(passageLabel({ title: null, document_id: 'up_1', page: null })).toBe('up_1')
-    expect(passageLabel({ title: 'ACME 2022 10K', document_id: 'up_1', page: 7 })).toBe('ACME 2022 10K, p. 7')
+    expect(costRows(empty)).toEqual([])
   })
 })

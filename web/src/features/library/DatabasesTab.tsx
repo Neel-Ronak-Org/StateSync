@@ -4,7 +4,6 @@ import { toast } from 'sonner'
 
 import { api, ApiError } from '@/api/client'
 import type { Connection, ConnectionCheck } from '@/api/types'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -14,8 +13,6 @@ import { ConfirmDeleteDialog } from '@/features/library/FolderDialogs'
 import { useConnections } from '@/features/library/useConnections'
 
 const INTRO = 'Connect a Postgres database with a read-only login. StateSync only ever reads it.'
-const NOT_SET_UP =
-  'Connecting your own databases is not set up on this server. Run scripts/make_connection_key.py and restart the stack.'
 
 const READ_ONLY_LOGIN = `CREATE ROLE statesync_reader LOGIN PASSWORD 'choose-a-password';
 GRANT CONNECT ON DATABASE your_db TO statesync_reader;
@@ -139,9 +136,9 @@ function ConnectionRow({ connection, known, testing, onTest, onDelete, onSchemaC
   )
 }
 
-/** The Library's Databases tab (web/DESIGN.md §6b): connect and manage your own Postgres databases. */
+/** Data sources, Databases: connect and manage the company's Postgres databases. */
 export function DatabasesTab() {
-  const { connections, available, isLoading, isError, error, refetch, refresh } = useConnections()
+  const { connections, isLoading, isError, error, refetch, refresh } = useConnections()
   const [addOpen, setAddOpen] = useState(false)
   const [deleting, setDeleting] = useState<Connection | null>(null)
   const [testingId, setTestingId] = useState<string | null>(null)
@@ -165,7 +162,7 @@ export function DatabasesTab() {
     }
   }
 
-  const addButton = available && (
+  const addButton = (
     <Button onClick={() => setAddOpen(true)} className="gap-2">
       <Plus className="size-4" />
       Add database
@@ -190,22 +187,15 @@ export function DatabasesTab() {
         </div>
       ) : (
         <>
-          {!available && (
-            <Alert>
-              <AlertDescription>{NOT_SET_UP}</AlertDescription>
-            </Alert>
-          )}
           {connections.length === 0 ? (
-            available && (
-              <div className="flex h-72 flex-col items-center justify-center rounded-xl border border-dashed p-8 text-center">
-                <div className="mb-4 grid size-12 place-items-center rounded-xl bg-muted/60 text-muted-foreground">
-                  <Database className="size-6" />
-                </div>
-                <h2 className="mb-1.5 text-base font-semibold text-foreground">No databases yet</h2>
-                <p className="mb-4 max-w-md text-sm text-muted-foreground">{INTRO}</p>
-                {addButton}
+            <div className="flex h-72 flex-col items-center justify-center rounded-xl border border-dashed p-8 text-center">
+              <div className="mb-4 grid size-12 place-items-center rounded-xl bg-muted/60 text-muted-foreground">
+                <Database className="size-6" />
               </div>
-            )
+              <h2 className="mb-1.5 text-base font-semibold text-foreground">No databases yet</h2>
+              <p className="mb-4 max-w-md text-sm text-muted-foreground">{INTRO}</p>
+              {addButton}
+            </div>
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-3">
