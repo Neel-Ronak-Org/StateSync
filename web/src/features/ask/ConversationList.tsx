@@ -110,7 +110,7 @@ export function ConversationList({ sessions, isLoading, activeSessionId, onSelec
           <DialogHeader>
             <DialogTitle>Delete this conversation?</DialogTitle>
             <DialogDescription>
-              Its questions and answers are removed. Tiles pinned from it keep working.
+              Its questions and answers are removed.
             </DialogDescription>
           </DialogHeader>
           {pending && <p className="truncate rounded-md bg-muted px-3 py-2 text-xs">{pending.first_query}</p>}

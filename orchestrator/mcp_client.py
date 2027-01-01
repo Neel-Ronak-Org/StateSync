@@ -348,34 +348,6 @@ async def audit_record(
     return await session.call("audit.record", params)
 
 
-# ── tiles.* ────────────────────────────────────────────────────────
-async def tiles_manage(
-    session: MCPSession,
-    principal_id: str,
-    action: str,
-    **params: Any,
-) -> dict[str, Any]:
-    """Forward a dashboard tile management action to the MCP tiles.manage tool."""
-    return await session.call(
-        "tiles.manage",
-        {"action": action, "principal_id": principal_id, **{k: v for k, v in params.items() if v is not None}},
-    )
-
-
-async def dashboards_manage(
-    session: MCPSession,
-    principal_id: str,
-    action: str,
-    **params: Any,
-) -> dict[str, Any]:
-    """Forward a dashboard action to the MCP dashboards.manage tool."""
-    return await session.call(
-        "dashboards.manage",
-        {"action": action, "principal_id": principal_id, **{k: v for k, v in params.items() if v is not None}},
-    )
-
-
-
 async def workspaces_manage(
     session: MCPSession,
     principal_id: str,

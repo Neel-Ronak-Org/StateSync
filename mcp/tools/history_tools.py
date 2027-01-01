@@ -35,10 +35,8 @@ from session import get_tenant_id
 
 logger = logging.getLogger(__name__)
 
-# Sessions the dashboard builder asks its planned questions in
-# (orchestrator/dashboard_builder.py), and those a workspace's setup test asks
-# in (orchestrator/workspace_setup.py). They are not conversations a person
-# had, so list_sessions leaves them out; tiles pinned from them still work.
+# Sessions a workspace's setup test asks its questions in (orchestrator/workspace_setup.py), and those an
+# older version built dashboards in. They are not conversations a person had, so list_sessions leaves them out.
 BUILD_SESSION_PREFIX = "build-"
 SETUP_SESSION_PREFIX = "setup-"
 
@@ -459,9 +457,7 @@ async def delete_session(session_id: str, principal_id: str) -> dict[str, Any]:
     Deletes every turn of the session and, by ON DELETE CASCADE, its stored
     result rows (turn_rows). Scoped by tenant AND principal: a session someone
     else owns is reported exactly like one that does not exist, and none of its
-    turns are touched. The audit log is not touched (insert-only), and tiles
-    pinned from this conversation keep their own copy of the SQL, so they keep
-    working.
+    turns are touched. The audit log is not touched (insert-only).
     Returns {"ok": True, "deleted_turns": n} or {"ok": False, "error": code, "message": text}.
     """
     tenant_id = get_tenant_id()

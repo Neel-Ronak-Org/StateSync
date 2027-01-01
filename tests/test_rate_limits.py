@@ -3,7 +3,7 @@ tests/test_rate_limits.py
 Pins the two per-principal rate-limit budgets (orchestrator/auth.py,
 docs/V3_PLAN.md Phase 2b).
 
-WHY THIS EXISTS. One budget used to cover every route, so a dashboard polling
+WHY THIS EXISTS. One budget used to cover every route, so a page polling
 itself every 15 s could spend a principal's 30 requests a minute and lock them
 out of asking a question. Now routes that run the model share the tight
 budget, and everything else has its own. These tests pin that the two are

@@ -9,7 +9,6 @@ import { AskView } from '@/features/ask/AskView'
 import { SignInCard } from '@/features/auth/SignInCard'
 import { useConversation } from '@/features/chat/useConversation'
 import { LibraryView } from '@/features/library/LibraryView'
-import { DashboardsView } from '@/features/dashboard/DashboardsView'
 import { AppShell } from '@/features/shell/AppShell'
 import { WorkspacePicker } from '@/features/shell/WorkspacePicker'
 import { useWorkspaces } from '@/features/workspaces/useWorkspaces'
@@ -234,15 +233,6 @@ export default function App() {
         onToggleDevMode={handleToggleDevMode}
         onSignOut={handleSignOut}
       >
-        {route === 'dashboards' && (
-          <DashboardsView
-            dataset={dataset}
-            workspaceName={activeWorkspace?.name ?? ''}
-            picker={picker}
-            devMode={devMode}
-            onAsk={() => navigate('ask')}
-          />
-        )}
         {route === 'ask' && (
           <AskView
             conversation={conversation}

@@ -6,7 +6,7 @@ WHY THIS EXISTS. The routes decide what the MCP cannot: WHO is asking (the
 authenticated principal, never a body field), whether a file may be read at all
 (type, then size while streaming), what the isolated parser said about it, and
 that ingestion starts only after the document row exists. The status mapping
-must match tiles, dashboards and workspaces so the web app handles all four the
+must match workspaces so the web app handles all four the
 same way. The MCP and the parser are faked.
 """
 

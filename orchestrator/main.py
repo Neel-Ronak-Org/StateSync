@@ -6,7 +6,7 @@ The orchestrator's web API (FastAPI).
                          its citations, its chart and the trace the Pipeline Inspector shows
   GET  /health           for Docker and the web app: is the service up, are the models configured
   /sessions ...          the caller's own conversations
-  /workspaces, /library, /tiles, /dashboards, /auth ...   registered from the *_api.py modules
+  /workspaces, /library, /auth ...   registered from the *_api.py modules
 
 Every route authenticates the caller (auth.py) and is rate limited; /query has the tighter budget because
 it spends model tokens. Every request is written to the audit log through the MCP.
@@ -43,8 +43,6 @@ from mcp_client import (MCPSession, audit_record, history_append_turn,
 from nodes.synthesizer import build_citations
 from schemas.synthesizer_output import safe_synthesizer_output
 from state import StateSyncState
-from tiles_api import register_tile_routes
-from dashboards_api import register_dashboard_routes
 from library_api import call_library, is_connection_dataset, register_library_routes
 from workspaces_api import call_workspaces, register_workspace_routes
 from inspect_api import register_inspect_routes
@@ -85,10 +83,8 @@ app.add_middleware(
     # Credentials: the web app's HttpOnly session cookie (auth.py, session_api.py). Safe only
     # because the origins are an explicit list, never a wildcard.
     allow_credentials=True,
-    # PATCH and DELETE for the /tiles routes (rename, unpin); PUT for the
-    # /workspaces knowledge routes. Without them the browser
-    # preflight refuses those calls from the web UI's origin, which no
-    # server-side test can see.
+    # PATCH, PUT and DELETE for the /workspaces and /library routes. Without them the browser's preflight
+    # refuses those calls, which no server-side test can see.
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type", "X-Filename", CSRF_HEADER],
     # Browsers hide every non-safelisted response header from cross-origin
@@ -648,8 +644,6 @@ async def run_query(
 
 
 register_session_routes(app, require_principal=require_principal, audit=_audit)
-register_tile_routes(app, require_principal=require_principal, audit=_audit)
-register_dashboard_routes(app, require_principal=require_principal, audit=_audit)
 register_workspace_routes(app, require_principal=require_principal, audit=_audit,
                           require_principal_for_model=require_principal_for_model)
 register_library_routes(app, require_principal=require_principal, audit=_audit)

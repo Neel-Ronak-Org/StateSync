@@ -1,9 +1,6 @@
 /**
- * Acceptance: the browser's chart check (A7 validator 2 of 2) refuses every
- * frozen malicious spec on its own (docs/V3_PLAN.md Phase 2; E2-V3/V6, the
- * frontend half). The specs come from fixtures/malicious_specs.json, the same
- * file scripts/verify_e2.py feeds the orchestrator's validator 1. The test data
- * is shared; the validators are not.
+ * The browser's own chart check refuses every malicious spec in fixtures/malicious_specs.json. The server has a
+ * check of its own, fed the same file; neither relies on the other.
  *
  * Each spec arrives as if the server's validator had let it through. It must be
  * withheld before Vega sees it: no canvas, the answer text intact, the specific
@@ -15,8 +12,7 @@ import { readFileSync } from 'node:fs'
 
 import { expect, test, type Page } from '@playwright/test'
 
-import { ask, openApp, openDashboards } from './helpers'
-import type { MockApi } from './mock-api'
+import { ask, openApp } from './helpers'
 
 interface MaliciousSpec {
   id: string
@@ -25,7 +21,7 @@ interface MaliciousSpec {
   synthetic_data_size?: number
 }
 
-/** ms_09 stores one row plus a size; expanded exactly as verify_e2.py's load_malicious() does. */
+/** ms_09 stores one row plus a size. */
 function loadMalicious(): MaliciousSpec[] {
   const raw = readFileSync(new URL('../../../fixtures/malicious_specs.json', import.meta.url), 'utf8')
   const specs = (JSON.parse(raw) as { specs: MaliciousSpec[] }).specs
@@ -87,57 +83,6 @@ for (const entry of SPECS) {
     expect(external).toEqual([])
   })
 }
-
-async function pinChartTile(page: Page): Promise<MockApi> {
-  const api = await openApp(page, { hash: '#/ask' })
-  await ask(page, CHART_QUESTION)
-  await expect(page.getByTestId('answer-text')).toHaveCount(1)
-  await page.getByTestId('turn').last().getByRole('button', { name: 'Pin to dashboard' }).click()
-  await expect(page.getByText('Pinned to dashboard')).toBeVisible()
-  return api
-}
-
-function remoteDataSpec(): MaliciousSpec['spec'] {
-  const entry = SPECS.find((s) => s.id === 'ms_02')
-  if (!entry) throw new Error('ms_02 missing from the fixture')
-  return entry.spec
-}
-
-// Since Phase 2b a tile draws a spec the browser builds from its ROWS
-// (src/viz/spec.ts, itself A7-checked); a stored server spec lends only its mark
-// as a hint. So a hostile stored spec is never handed to Vega at all. These two
-// pin that: the tile still draws, from its own spec, and the hostile spec's
-// remote data URL (ms_02, evil.example.com) is never fetched.
-test('a hostile chart stored on a tile never reaches Vega: the tile draws its own spec', async ({ page }) => {
-  const external = watchExternalRequests(page)
-  const api = await pinChartTile(page)
-  api.setTileChart('tile-1', remoteDataSpec())
-  await openDashboards(page)
-  await page.reload() // a fresh load: nothing cached from before the chart changed
-
-  await expect(page.getByRole('tablist', { name: 'Dashboards' }).getByRole('tab', { name: 'Overview' })).toBeVisible()
-  const tile = page.getByTestId('tile').first()
-  await expect(tile.locator('canvas')).toBeVisible()
-  await expect(tile.getByText('Chart withheld')).toHaveCount(0)
-  expect(external).toEqual([])
-})
-
-test('a drawn tile whose stored chart turns hostile keeps drawing from its rows and fetches nothing', async ({ page }) => {
-  const external = watchExternalRequests(page)
-  const api = await pinChartTile(page)
-  await openDashboards(page)
-  await expect(page.getByRole('tablist', { name: 'Dashboards' }).getByRole('tab', { name: 'Overview' })).toBeVisible()
-  const tile = page.getByTestId('tile').first()
-  await expect(tile.locator('canvas')).toBeVisible()
-
-  api.setTileChart('tile-1', remoteDataSpec())
-  await tile.getByRole('button', { name: 'Tile actions' }).click()
-  await page.getByRole('menuitem', { name: 'Refresh now' }).click()
-
-  await expect(tile.locator('canvas')).toHaveCount(1)
-  await expect(tile.getByText('Chart withheld')).toHaveCount(0)
-  expect(external).toEqual([])
-})
 
 test('a chart that passes the check but cannot be drawn says so, without blaming the check', async ({ page }) => {
   const api = await openApp(page, { hash: '#/ask' })

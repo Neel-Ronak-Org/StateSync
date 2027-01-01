@@ -1,10 +1,9 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Download, MoreHorizontal, PanelRight, Pin, ThumbsDown, ThumbsUp, Workflow } from 'lucide-react'
+import { AlertTriangle, Download, MoreHorizontal, PanelRight, ThumbsDown, ThumbsUp, Workflow } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { api, ApiError } from '@/api/client'
-import type { StateTrace, Tile } from '@/api/types'
+import type { StateTrace } from '@/api/types'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -20,7 +19,6 @@ import { VegaChart, type ChartView } from '@/charts/VegaChart'
 import { answerBlocks } from '@/features/chat/answerBlocks'
 import { figureCursor, figureSource, type Segment } from '@/features/chat/figures'
 import { ResultTable } from '@/features/chat/ResultTable'
-import { useAllTiles } from '@/features/dashboard/useTiles'
 import { useDatasetLabel } from '@/features/library/useConnections'
 import { copyToClipboard } from '@/lib/clipboard'
 import { downloadCsv } from '@/lib/csv'
@@ -108,55 +106,17 @@ export function TurnItem({
 }: TurnItemProps) {
   const chartViewRef = useRef<ChartView | null>(null)
   const [isLoadingFull, setIsLoadingFull] = useState(false)
-  const [isPinning, setIsPinning] = useState(false)
   const [showHow, setShowHow] = useState(false)
   const [rated, setRated] = useState(false)
   const workspaceId = turn.stateTrace?.workspace_id ?? null
   const howId = useId()
-  const queryClient = useQueryClient()
 
-  const { data: tilesData } = useAllTiles()
   const datasetLabel = useDatasetLabel([turn.dataset])
-
-  const isPinned = Boolean(
-    tilesData?.tiles?.some(
-      (t) => t.source?.session_id === sessionId && t.source?.turn_index === turn.turnIndex
-    )
-  )
 
   const blocks = turn.answer ? answerBlocks(turn.answer) : []
   const grounding = turn.stateTrace?.number_grounding ?? null
 
   const chart = turn.chart
-
-  const handlePin = async () => {
-    setIsPinning(true)
-    try {
-      const res = await api.pinTile({
-        session_id: sessionId,
-        turn_index: turn.turnIndex,
-        workspace_id: workspaceId ?? undefined,
-      })
-      if (res.example?.saved) setRated(true)
-      toast.success(res.example?.saved ? 'Pinned to dashboard and saved as an approved answer' : 'Pinned to dashboard', {
-        action: {
-          label: 'View',
-          onClick: () => {
-            window.location.hash = '#/dashboards'
-          },
-        },
-      })
-      queryClient.setQueryData<{ tiles: Tile[] }>(['tiles', 'all'], (old) =>
-        old ? { tiles: [...old.tiles.filter((t) => t.tile_id !== res.tile.tile_id), res.tile] } : { tiles: [res.tile] })
-      void queryClient.invalidateQueries({ queryKey: ['tiles', res.tile.dashboard_id] })
-      // The pin may have created the dataset's first dashboard, and it changes a tile count.
-      void queryClient.invalidateQueries({ queryKey: ['dashboards'] })
-    } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Failed to pin to dashboard.')
-    } finally {
-      setIsPinning(false)
-    }
-  }
 
   const evidence: Evidence | null =
     turn.stateTrace?.evidence ?? (turn.verifiedExample ? 'verified' : null)
@@ -488,23 +448,6 @@ export function TurnItem({
                   </Tooltip>
                 </>
               )}
-              {turn.sql && !isPinned && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label="Pin to dashboard"
-                      disabled={isPinning}
-                      onClick={handlePin}
-                    >
-                      <Pin className="size-4" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Pin to dashboard</TooltipContent>
-                </Tooltip>
-              )}
-
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button

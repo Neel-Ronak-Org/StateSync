@@ -16,7 +16,7 @@ strategy in its 10-K?"
 
 | Part | What it does |
 |---|---|
-| Web app | React + TypeScript: chat, charts, dashboards, the Pipeline Inspector |
+| Web app | React + TypeScript: chat, charts, the Pipeline Inspector |
 | Orchestrator | Python + LangGraph: routing, the SQL agent, document search, the answer writer. Holds the model keys but **no database password** |
 | MCP tool server | The **only** service that can reach a database, and only through read-only logins and a SQL safety gate |
 | Postgres + pgvector | StateSync's own data: workspaces, conversations, documents and their vectors |

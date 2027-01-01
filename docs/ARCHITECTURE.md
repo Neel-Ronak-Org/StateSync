@@ -225,16 +225,15 @@ A typical question takes 13–30 seconds; Jev's share is about 3 seconds (routin
 | `orchestrator/number_grounding.py`, `sql_explain.py`, `evidence.py` | 580 | figure checks, "How I got this", the label |
 | `orchestrator/workspaces_api.py`, `workspace_setup.py`, `workspace_context.py` | 620 | workspaces and approved knowledge |
 | `orchestrator/library_api.py`, `library_ingest.py` | 530 | uploads and passages |
-| `orchestrator/tiles_api.py`, `dashboards_api.py`, `tile_render.py` | 500 | pinned answers on dashboards |
 | `orchestrator/auth.py`, `session_api.py` | 370 | sign-in, sessions, rate limits |
 | `orchestrator/llm/` | 550 | the model client |
 | `mcp/main.py`, `session.py`, `service_auth.py` | 400 | the tool server, its session and its token check |
 | `mcp/tools/data_tools.py` | 420 | the SQL safety gate and query execution |
 | `mcp/tools/vector_tools.py`, `embeddings.py` | 200 | vector search and embeddings |
 | `mcp/tools/schema_tools.py`, `connections.py` | 620 | catalogs; connected databases |
-| `mcp/tools/workspace_tools.py`, `library_tools.py`, `history_tools.py`, `tile_tools.py`, `dashboard_tools.py` | 3,050 | the stored data, each with its ownership checks |
+| `mcp/tools/workspace_tools.py`, `library_tools.py`, `history_tools.py` | 3,050 | the stored data, each with its ownership checks |
 | `parser/server.py` | 260 | the isolated parser |
-| `web/src/` | | the app: `features/chat` (Ask), `features/inspect` (Inspector, Schema), `features/workspaces`, `features/library`, `features/dashboard`, `charts/` (the browser-side chart check) |
+| `web/src/` | | the app: `features/chat` (Ask), `features/inspect` (Inspector, Schema), `features/workspaces`, `features/library`, `charts/` (the browser-side chart check) |
 
 Every number and limit is in `config/statesync.toml`, with a comment saying what it does.
 

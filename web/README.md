@@ -1,7 +1,6 @@
 # StateSync web
 
-The browser app for StateSync (docs/V3_PLAN.md Phase 2): chat with your data and
-documents, and a dashboard of pinned answers that re-run their saved SQL.
+The browser app for StateSync: ask questions about your data and documents, and see where each answer came from.
 
 - React 19 + TypeScript + Vite, Tailwind v4 with shadcn/ui (Radix), lucide icons.
 - Charts: Vega-Lite 5 via `src/charts/VegaChart.tsx` only — every spec is checked
@@ -25,10 +24,9 @@ Two browser suites:
   through the real render path, as if the server's validator had missed them.
 - **Live** (`e2e/live`): the real stack behind nginx, so the production CSP is in
   force. It checks that the browser refuses `eval` and `new Function` on the served
-  page, that a real chart draws with no CSP violation, and the ask → pin → dashboard
-  → unpin journey. It needs the running stack (see the root README) and signs in with
-  `secrets/api_token_dev`. It asks three real questions. Those conversations stay
-  in history; the one tile it pins is removed again.
+  page, that a real chart draws with no CSP violation.
+  It needs the running stack (see the root README), signs in with `secrets/api_token_dev` and asks two
+  real questions, which stay in the history.
 
 The orchestrator URL is runtime config: `public/config.js` in development, written
 by the container's entrypoint in production.

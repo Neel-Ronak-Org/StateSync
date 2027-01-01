@@ -16,23 +16,17 @@ import type {
   NewConnection,
   CatalogEntry,
   ExampleInfo,
-  Dashboard,
   Definition,
   Health,
-  LayoutItem,
   LibraryDocument,
   LibraryFolder,
-  PinExampleResult,
-  PinTileRequest,
   QueryRequest,
   QueryResponse,
   SchemaGraph,
   SessionDetail,
   SessionList,
   SetupJob,
-  Tile,
   TurnRows,
-  UpdateTileRequest,
   Workspace,
 } from '@/api/types'
 import { ORCHESTRATOR_URL } from '@/config'
@@ -148,38 +142,8 @@ export const api = {
   turnRows: (sessionId: string, turnIndex: number) =>
     apiFetch<TurnRows>(`/sessions/${enc(sessionId)}/turns/${enc(String(turnIndex))}/rows`),
 
-  tiles: (dashboardId?: string) =>
-    apiFetch<{ tiles: Tile[] }>(dashboardId ? `/tiles?dashboard_id=${enc(dashboardId)}` : '/tiles'),
-  tile: (tileId: string) => apiFetch<{ tile: Tile }>(`/tiles/${enc(tileId)}`),
-  pinTile: (request: PinTileRequest) =>
-    apiFetch<{ tile: Tile; example?: PinExampleResult }>('/tiles', { method: 'POST', body: request }),
-  refreshTile: (tileId: string) => apiFetch<{ tile: Tile }>(`/tiles/${enc(tileId)}/refresh`, { method: 'POST' }),
-  replaceTile: (tileId: string, sessionId: string, turnIndex: number) =>
-    apiFetch<{ tile: Tile }>(`/tiles/${enc(tileId)}/replace`, {
-      method: 'POST',
-      body: { session_id: sessionId, turn_index: turnIndex },
-    }),
-  updateTile: (tileId: string, request: UpdateTileRequest) =>
-    apiFetch<{ tile: Tile }>(`/tiles/${enc(tileId)}`, { method: 'PATCH', body: request }),
-  confirmTile: (tileId: string) => apiFetch<{ tile: Tile }>(`/tiles/${enc(tileId)}/confirm`, { method: 'POST' }),
-  deleteTile: (tileId: string) => apiFetch<{ deleted: string }>(`/tiles/${enc(tileId)}`, { method: 'DELETE' }),
-
   deleteSession: (sessionId: string) =>
     apiFetch<{ deleted: string; deleted_turns: number }>(`/sessions/${enc(sessionId)}`, { method: 'DELETE' }),
-
-  dashboards: (schema?: string) =>
-    apiFetch<{ dashboards: Dashboard[] }>(schema ? `/dashboards?schema=${enc(schema)}` : '/dashboards'),
-  createDashboard: (name: string, targetSchema: string) =>
-    apiFetch<{ dashboard: Dashboard }>('/dashboards', { method: 'POST', body: { name, target_schema: targetSchema } }),
-  renameDashboard: (dashboardId: string, name: string) =>
-    apiFetch<{ dashboard: Dashboard }>(`/dashboards/${enc(dashboardId)}`, { method: 'PATCH', body: { name } }),
-  deleteDashboard: (dashboardId: string) =>
-    apiFetch<{ deleted: string }>(`/dashboards/${enc(dashboardId)}`, { method: 'DELETE' }),
-  saveLayout: (dashboardId: string, items: LayoutItem[]) =>
-    apiFetch<{ dashboard_id: string; updated: number }>(`/dashboards/${enc(dashboardId)}/layout`, {
-      method: 'PUT',
-      body: { items },
-    }),
 
   workspaces: () => apiFetch<{ workspaces: Workspace[] }>('/workspaces'),
   createWorkspace: (body: { name: string; target_schema: string; business_context?: string }) =>

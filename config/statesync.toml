@@ -161,26 +161,6 @@ sample_schemas_max        = 50
 blocked_hosts             = ["postgres", "ollama", "mcp", "orchestrator", "parser", "frontend", "localhost"]   # StateSync's own services
 sslmodes                  = ["disable", "prefer", "require", "verify-ca", "verify-full"]
 
-# ── Pinned answers (dashboards) ───────────────────────────────────────────────
-[tiles]
-default_refresh_s         = 3600    # a pinned answer re-runs its SQL this often
-min_refresh_s             = 15
-max_refresh_s             = 604800
-max_per_principal         = 60
-result_max_rows           = 1000
-result_max_bytes          = 1048576
-title_max_chars           = 120
-
-[dashboards]
-max_per_principal         = 24
-max_tiles_per_dashboard   = 24
-name_max_chars            = 60
-question_max_chars        = 300
-grid_columns              = 12
-grid_max_row              = 1000
-tile_min_h                = 2
-tile_max_h                = 40
-
 # ── Accounts and the web API ──────────────────────────────────────────────────
 [tenancy]
 default_tenant            = "t_capstone_default"
