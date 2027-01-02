@@ -20,20 +20,19 @@ function formatCsvValue(val: unknown): string {
 }
 
 export function downloadCsv(columns: string[], rows: Record<string, unknown>[], filename: string): void {
-  const header = columns.map(formatCsvValue).join(',')
-  const lines = [header]
-  for (const row of rows) {
-    const line = columns.map((col) => formatCsvValue(row[col])).join(',')
-    lines.push(line)
-  }
-  const csvContent = lines.join('\n')
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
+  const lines = [columns, ...rows.map((row) => columns.map((col) => row[col]))]
+  const csv = lines.map((line) => line.map(formatCsvValue).join(',')).join('\n')
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
+  downloadUrl(url, `${filename}.csv`)
+  URL.revokeObjectURL(url)
+}
+
+/** Save what a URL holds as a file. */
+export function downloadUrl(url: string, filename: string): void {
   const a = document.createElement('a')
   a.href = url
-  a.download = filename.endsWith('.csv') ? filename : `${filename}.csv`
+  a.download = filename
   document.body.appendChild(a)
   a.click()
   document.body.removeChild(a)
-  URL.revokeObjectURL(url)
 }

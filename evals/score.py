@@ -16,7 +16,8 @@ import re
 TOLERANCE = 0.006  # 29.7 billion is right for 29,697,844,000
 _UNITS = {"thousand": 1e3, "k": 1e3, "million": 1e6, "mn": 1e6, "m": 1e6, "billion": 1e9, "bn": 1e9, "b": 1e9,
           "trillion": 1e12}
-_NUMBER = re.compile(r"(\d[\d,]*(?:\.\d+)?)[\s\u00a0\u202f]*(thousand|million|billion|trillion|bn|mn|[kmb](?![a-z]))?", re.I)
+_NUMBER = re.compile(
+    r"(\d[\d,]*(?:\.\d+)?)[\s\u00a0\u202f]*(thousand|million|billion|trillion|bn|mn|[kmb](?![a-z]))?", re.I)
 _REFUSAL = re.compile(r"\b(not|no|cannot|can't|don't|doesn't|isn't|unable|only answer)\b", re.I)
 
 

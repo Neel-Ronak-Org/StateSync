@@ -1,41 +1,45 @@
 import type { ReactNode } from 'react'
 
-import type { SessionSummary } from '@/api/types'
+import type { ConversationSummary, Workspace } from '@/api/types'
 import { ConversationList } from '@/features/ask/ConversationList'
 import { ChatView } from '@/features/chat/ChatView'
 import type { useConversation } from '@/features/chat/useConversation'
 
 interface AskViewProps {
   conversation: ReturnType<typeof useConversation>
-  sessions: SessionSummary[]
-  sessionsLoading: boolean
-  onSelectSession: (sessionId: string) => void
-  onDeleteSession: (sessionId: string) => Promise<void>
-  dataset: string
+  conversations: ConversationSummary[]
+  conversationsLoading: boolean
+  onOpen: (sessionId: string) => void
+  onDelete: (sessionId: string) => Promise<void>
+  workspaces: Workspace[]
+  /** The one questions are asked in. */
+  workspace: Workspace | null
   devMode: boolean
-  datasetPicker: ReactNode
+  picker: ReactNode
 }
 
-/** Ask (web/DESIGN.md §7): conversations on the left, the chat on the right. */
+/** Ask: conversations on the left, the chat on the right. */
 export function AskView({
   conversation,
-  sessions,
-  sessionsLoading,
-  onSelectSession,
-  onDeleteSession,
-  dataset,
+  conversations,
+  conversationsLoading,
+  onOpen,
+  onDelete,
+  workspaces,
+  workspace,
   devMode,
-  datasetPicker,
+  picker,
 }: AskViewProps) {
   return (
     <div className="flex h-full min-h-0 flex-1 overflow-hidden">
       <ConversationList
-        sessions={sessions}
-        isLoading={sessionsLoading}
+        conversations={conversations}
+        isLoading={conversationsLoading}
+        workspaces={workspaces}
         activeSessionId={conversation.sessionId}
-        onSelect={onSelectSession}
+        onOpen={onOpen}
         onNewChat={conversation.newChat}
-        onDelete={onDeleteSession}
+        onDelete={onDelete}
       />
       <ChatView
         turns={conversation.turns}
@@ -43,10 +47,9 @@ export function AskView({
         onRetry={conversation.retry}
         onUpdateTurn={conversation.updateTurn}
         isPending={conversation.isPending}
-        dataset={dataset}
+        workspace={workspace}
         devMode={devMode}
-        sessionId={conversation.sessionId}
-        headerExtra={datasetPicker}
+        headerExtra={picker}
       />
     </div>
   )

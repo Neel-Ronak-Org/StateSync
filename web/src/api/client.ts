@@ -1,36 +1,29 @@
 /**
- * The only way the app talks to the orchestrator.
+ * The only way the app talks to the backend.
  *
- * - Sends the HttpOnly session cookie (credentials: 'include') with the X-StateSync header the
- *   server requires alongside it; the app never holds the API token after sign-in (lib/auth.ts).
- * - Turns every failure into an ApiError whose message is safe to show: the
- *   server's `detail` (plain text by design) or a fixed sentence. Raw
- *   exception text from fetch never reaches the UI.
- * - A 401 announces that the session expired, so the app can return to the
- *   sign-in screen from wherever the request was made.
+ * - The session is an HttpOnly cookie, which the browser sends by itself and scripts cannot read. The server accepts
+ *   it only together with the X-StateSync header, which another site cannot add.
+ * - Every failure becomes an ApiError whose message can be shown: the server's own words, or a fixed sentence.
+ * - A 401 is announced, so the app returns to the sign-in screen from wherever the request was made.
  */
 
 import type {
   Connection,
   ConnectionCheck,
-  NewConnection,
-  CatalogEntry,
-  ExampleInfo,
+  ConversationSummary,
   Definition,
-  Health,
+  DraftJob,
+  Example,
   LibraryDocument,
   LibraryFolder,
-  QueryRequest,
-  QueryResponse,
+  NewConnection,
+  Note,
+  Row,
   SchemaGraph,
-  SessionDetail,
-  SessionList,
-  SetupJob,
-  TurnRows,
+  Turn,
   Workspace,
 } from '@/api/types'
-import { ORCHESTRATOR_URL } from '@/config'
-import { announceAuthExpired, CSRF_HEADER } from '@/lib/auth'
+import { announceAuthExpired } from '@/lib/auth'
 
 export class ApiError extends Error {
   readonly status: number
@@ -78,23 +71,19 @@ export async function apiFetch<T>(
   } else if (body !== undefined) {
     headers['Content-Type'] = 'application/json'
   }
-  // The session is an HttpOnly cookie the browser attaches (credentials: 'include'); the server
-  // accepts it only with this header, which another site cannot send (lib/auth.ts). Sent on
-  // every request, sign-in and sign-out included (they require it too).
-  headers[CSRF_HEADER] = '1'
+  headers['X-StateSync'] = '1'
 
   let response: Response
   try {
-    response = await fetch(`${ORCHESTRATOR_URL}${path}`, {
+    response = await fetch(`/api${path}`, {
       method,
       headers,
       body: upload ? upload.file : body === undefined ? undefined : JSON.stringify(body),
       signal,
-      credentials: 'include',
     })
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
-    throw new ApiError(0, `Can't reach the StateSync API at ${ORCHESTRATOR_URL}. Is the stack running?`)
+    throw new ApiError(0, "Can't reach StateSync. Is it running?")
   }
 
   let parsed: unknown = null
@@ -110,8 +99,8 @@ export async function apiFetch<T>(
   if (response.ok) return parsed as T
 
   if (response.status === 401) {
-    announceAuthExpired()
-    throw new ApiError(401, 'Your session expired or the token is invalid. Sign in again.')
+    if (path !== '/session') announceAuthExpired() // a wrong password is for the sign-in form to show
+    throw new ApiError(401, detailText(parsed) ?? 'Please sign in.')
   }
   if (response.status === 429) {
     const header = response.headers.get('Retry-After')
@@ -128,120 +117,75 @@ export async function apiFetch<T>(
 const enc = encodeURIComponent
 
 export const api = {
-  health: () => apiFetch<Health>('/health'),
+  health: () => apiFetch<{ status: string }>('/health'),
+  signIn: (password: string) => apiFetch<null>('/session', { method: 'POST', body: { password } }),
+  signOut: () => apiFetch<null>('/session', { method: 'DELETE' }),
 
-  query: (request: QueryRequest, signal?: AbortSignal) =>
-    apiFetch<QueryResponse>('/query', { method: 'POST', body: request, signal }),
-
-  /** Exchange the API token for the HttpOnly session cookie; the token is not kept. */
-  signIn: (token: string) =>
-    apiFetch<{ principal_id: string }>('/auth/session', { method: 'POST', body: { token } }),
-  signOut: () => apiFetch<{ ok: boolean }>('/auth/session', { method: 'DELETE' }),
-  sessions: () => apiFetch<SessionList>('/sessions'),
-  session: (sessionId: string) => apiFetch<SessionDetail>(`/sessions/${enc(sessionId)}`),
+  ask: (body: { question: string; workspace_id: string; session_id: string }) =>
+    apiFetch<Turn>('/ask', { method: 'POST', body }),
+  conversations: () => apiFetch<{ conversations: ConversationSummary[] }>('/conversations'),
+  conversation: (sessionId: string) => apiFetch<{ turns: Turn[] }>(`/conversations/${enc(sessionId)}`),
   turnRows: (sessionId: string, turnIndex: number) =>
-    apiFetch<TurnRows>(`/sessions/${enc(sessionId)}/turns/${enc(String(turnIndex))}/rows`),
-
-  deleteSession: (sessionId: string) =>
-    apiFetch<{ deleted: string; deleted_turns: number }>(`/sessions/${enc(sessionId)}`, { method: 'DELETE' }),
+    apiFetch<{ rows: Row[] }>(`/conversations/${enc(sessionId)}/turns/${turnIndex}/rows`),
+  deleteConversation: (sessionId: string) =>
+    apiFetch<null>(`/conversations/${enc(sessionId)}`, { method: 'DELETE' }),
 
   workspaces: () => apiFetch<{ workspaces: Workspace[] }>('/workspaces'),
-  createWorkspace: (body: { name: string; target_schema: string; business_context?: string }) =>
+  workspace: (id: string) => apiFetch<{ workspace: Workspace }>(`/workspaces/${enc(id)}`),
+  createWorkspace: (body: { name: string; connection_id: string; business_context?: string }) =>
     apiFetch<{ workspace: Workspace }>('/workspaces', { method: 'POST', body }),
-  workspace: (workspaceId: string) =>
-    apiFetch<{ workspace: Workspace }>(`/workspaces/${enc(workspaceId)}`),
-  updateWorkspace: (workspaceId: string, body: { name?: string; business_context?: string }) =>
-    apiFetch<{ workspace: Workspace }>(`/workspaces/${enc(workspaceId)}`, { method: 'PATCH', body }),
-  deleteWorkspace: (workspaceId: string) =>
-    apiFetch<{ deleted: string }>(`/workspaces/${enc(workspaceId)}`, { method: 'DELETE' }),
+  updateWorkspace: (id: string, body: { name?: string; business_context?: string }) =>
+    apiFetch<{ workspace: Workspace }>(`/workspaces/${enc(id)}`, { method: 'PATCH', body }),
+  deleteWorkspace: (id: string) => apiFetch<null>(`/workspaces/${enc(id)}`, { method: 'DELETE' }),
+  workspaceTables: (id: string) => apiFetch<SchemaGraph>(`/workspaces/${enc(id)}/tables`),
 
-  workspaceCatalog: (workspaceId: string) =>
-    apiFetch<{ columns: CatalogEntry[] }>(`/workspaces/${enc(workspaceId)}/catalog`),
-  workspaceSchemaGraph: (workspaceId: string) =>
-    apiFetch<SchemaGraph>(`/workspaces/${enc(workspaceId)}/schema-graph`),
-  updateDescriptions: (
-    workspaceId: string,
-    items: { table_name: string; column_name: string; description: string | null }[],
-  ) =>
-    apiFetch<{ updated: number }>(`/workspaces/${enc(workspaceId)}/descriptions`, {
-      method: 'PUT',
-      body: { items },
-    }),
-
-  workspaceDefinitions: (workspaceId: string) =>
-    apiFetch<{ definitions: Definition[] }>(`/workspaces/${enc(workspaceId)}/definitions`),
-  updateDefinitions: (
-    workspaceId: string,
-    items: { term: string; definition: string }[],
-  ) =>
-    apiFetch<{ definitions: Definition[] }>(`/workspaces/${enc(workspaceId)}/definitions`, {
-      method: 'PUT',
-      body: { items },
-    }),
-  deleteDefinition: (workspaceId: string, definitionId: string) =>
-    apiFetch<{ deleted: string }>(
-      `/workspaces/${enc(workspaceId)}/definitions/${enc(definitionId)}`,
-      { method: 'DELETE' },
-    ),
-
-  addExample: (workspaceId: string, body: { question: string; sql: string }) =>
-    apiFetch<{ example_id: string }>(`/workspaces/${enc(workspaceId)}/examples`, { method: 'POST', body }),
-  removeExample: (workspaceId: string, question: string) =>
-    apiFetch<{ removed: number }>(`/workspaces/${enc(workspaceId)}/examples`, {
-      method: 'DELETE',
-      body: { question },
-    }),
-
-  workspaceExamples: (workspaceId: string) =>
-    apiFetch<{ examples: ExampleInfo[] }>(`/workspaces/${enc(workspaceId)}/examples`),
-
-  approveWorkspace: (workspaceId: string) =>
+  notes: (id: string) => apiFetch<{ notes: Note[] }>(`/workspaces/${enc(id)}/notes`),
+  saveNotes: (id: string, items: { table_name: string; column_name: string; description: string | null }[]) =>
+    apiFetch<{ updated: number }>(`/workspaces/${enc(id)}/notes`, { method: 'PUT', body: { items } }),
+  definitions: (id: string) => apiFetch<{ definitions: Definition[] }>(`/workspaces/${enc(id)}/definitions`),
+  saveDefinitions: (id: string, items: { term: string; definition: string }[]) =>
+    apiFetch<{ definitions: Definition[] }>(`/workspaces/${enc(id)}/definitions`, { method: 'PUT', body: { items } }),
+  deleteDefinition: (id: string, definitionId: string) =>
+    apiFetch<null>(`/workspaces/${enc(id)}/definitions/${enc(definitionId)}`, { method: 'DELETE' }),
+  examples: (id: string) => apiFetch<{ examples: Example[] }>(`/workspaces/${enc(id)}/examples`),
+  addExample: (id: string, body: { question: string; sql: string }) =>
+    apiFetch<{ example_id: string }>(`/workspaces/${enc(id)}/examples`, { method: 'POST', body }),
+  removeExample: (id: string, question: string) =>
+    apiFetch<{ removed: number }>(`/workspaces/${enc(id)}/examples`, { method: 'DELETE', body: { question } }),
+  startDraft: (id: string) => apiFetch<{ job: DraftJob }>(`/workspaces/${enc(id)}/draft`, { method: 'POST' }),
+  draftStatus: (id: string) => apiFetch<{ job: DraftJob | null }>(`/workspaces/${enc(id)}/draft`),
+  approveWorkspace: (id: string) =>
     apiFetch<{ workspace: Workspace; approved_columns: number; approved_definitions: number }>(
-      `/workspaces/${enc(workspaceId)}/approve`,
+      `/workspaces/${enc(id)}/approve`,
       { method: 'POST' },
     ),
-
-  startDraft: (workspaceId: string) =>
-    apiFetch<{ job: SetupJob }>(`/workspaces/${enc(workspaceId)}/draft`, { method: 'POST' }),
-  draftStatus: (workspaceId: string) =>
-    apiFetch<{ job: SetupJob | null }>(`/workspaces/${enc(workspaceId)}/draft`),
-
-  connections: () =>
-    apiFetch<{ connections: Connection[]; available: boolean }>('/library/connections'),
-  createConnection: (body: NewConnection) =>
-    apiFetch<ConnectionCheck>('/library/connections', { method: 'POST', body }),
-  setConnectionSchema: (connectionId: string, schemaName: string) =>
-    apiFetch<{ connection: Connection }>(`/library/connections/${enc(connectionId)}/schema`, {
-      method: 'PUT',
-      body: { schema_name: schemaName },
-    }),
-  testConnection: (connectionId: string) =>
-    apiFetch<ConnectionCheck>(`/library/connections/${enc(connectionId)}/test`, { method: 'POST' }),
-  deleteConnection: (connectionId: string) =>
-    apiFetch<{ deleted: number }>(`/library/connections/${enc(connectionId)}`, { method: 'DELETE' }),
-
-  libraryFolders: () => apiFetch<{ folders: LibraryFolder[] }>('/library/folders'),
-  createFolder: (name: string) =>
-    apiFetch<{ folder: LibraryFolder }>('/library/folders', { method: 'POST', body: { name } }),
-  renameFolder: (folderId: string, name: string) =>
-    apiFetch<{ folder: LibraryFolder }>(`/library/folders/${enc(folderId)}`, { method: 'PATCH', body: { name } }),
-  deleteFolder: (folderId: string) =>
-    apiFetch<{ deleted: number }>(`/library/folders/${enc(folderId)}`, { method: 'DELETE' }),
-  libraryDocuments: (folderId: string) =>
-    apiFetch<{ documents: LibraryDocument[] }>(`/library/documents?folder_id=${enc(folderId)}`),
-  uploadDocument: (folderId: string, file: File, contentType: string) =>
-    apiFetch<{ document: LibraryDocument }>(`/library/folders/${enc(folderId)}/documents`, {
-      method: 'POST',
-      upload: { file, contentType, filename: file.name },
-    }),
-  deleteDocument: (documentId: string) =>
-    apiFetch<{ deleted: number }>(`/library/documents/${enc(documentId)}`, { method: 'DELETE' }),
-
-  workspaceFolders: (workspaceId: string) =>
-    apiFetch<{ folder_ids: string[] }>(`/workspaces/${enc(workspaceId)}/folders`),
-  setWorkspaceFolders: (workspaceId: string, folderIds: string[]) =>
-    apiFetch<{ folder_ids: string[] }>(`/workspaces/${enc(workspaceId)}/folders`, {
+  workspaceFolders: (id: string) => apiFetch<{ folder_ids: string[] }>(`/workspaces/${enc(id)}/folders`),
+  setWorkspaceFolders: (id: string, folderIds: string[]) =>
+    apiFetch<{ folder_ids: string[] }>(`/workspaces/${enc(id)}/folders`, {
       method: 'PUT',
       body: { folder_ids: folderIds },
     }),
+
+  connections: () => apiFetch<{ connections: Connection[] }>('/connections'),
+  createConnection: (body: NewConnection) => apiFetch<ConnectionCheck>('/connections', { method: 'POST', body }),
+  setConnectionSchema: (id: string, schemaName: string) =>
+    apiFetch<{ connection: Connection }>(`/connections/${enc(id)}/schema`, {
+      method: 'PUT',
+      body: { schema_name: schemaName },
+    }),
+  testConnection: (id: string) => apiFetch<ConnectionCheck>(`/connections/${enc(id)}/test`, { method: 'POST' }),
+  deleteConnection: (id: string) => apiFetch<null>(`/connections/${enc(id)}`, { method: 'DELETE' }),
+
+  folders: () => apiFetch<{ folders: LibraryFolder[] }>('/folders'),
+  createFolder: (name: string) => apiFetch<{ folder: LibraryFolder }>('/folders', { method: 'POST', body: { name } }),
+  renameFolder: (id: string, name: string) =>
+    apiFetch<{ folder: LibraryFolder }>(`/folders/${enc(id)}`, { method: 'PATCH', body: { name } }),
+  deleteFolder: (id: string) => apiFetch<null>(`/folders/${enc(id)}`, { method: 'DELETE' }),
+  documents: (folderId: string) => apiFetch<{ documents: LibraryDocument[] }>(`/folders/${enc(folderId)}/documents`),
+  uploadDocument: (folderId: string, file: File, contentType: string) =>
+    apiFetch<{ document: LibraryDocument }>(`/folders/${enc(folderId)}/documents`, {
+      method: 'POST',
+      upload: { file, contentType, filename: file.name },
+    }),
+  deleteDocument: (id: string) => apiFetch<null>(`/documents/${enc(id)}`, { method: 'DELETE' }),
 }

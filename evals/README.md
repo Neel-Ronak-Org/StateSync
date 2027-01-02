@@ -5,7 +5,7 @@ model judging another model. Every expected answer was read from the SEC figures
 page named in [questions.json](questions.json).
 
 ```bash
-python3 evals/run.py --workspace <id>
+python3 evals/run.py
 ```
 
 About three minutes and a few cents of model use.

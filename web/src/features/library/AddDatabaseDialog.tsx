@@ -17,8 +17,7 @@ interface AddDatabaseDialogProps {
 }
 
 /**
- * Connect a Postgres database (web/DESIGN.md §6b). Mount it only while it is
- * open. The password lives in this component's state alone: it goes out once in
+ * Connect a Postgres database. Mount it only while it is open. The password lives in this component's state alone: it goes out once in
  * the create request (called directly, not through a query or mutation cache),
  * and it is cleared when the dialog closes or succeeds. The server never returns it.
  */

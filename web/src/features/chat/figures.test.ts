@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import type { GroundedFigure } from '@/api/types'
+import type { Figure } from '@/api/types'
 import { figureCursor, figureSource } from '@/features/chat/figures'
 
-const cell = (text: string, row: number, column: string): GroundedFigure => ({
-  text, start: 0, end: 0, matched: true, source: { kind: 'cell', row, column },
+const cell = (text: string, row: number, column: string): Figure => ({
+  text, matched: true, source: { kind: 'cell', row, column },
 })
-const unmatched = (text: string): GroundedFigure => ({ text, start: 0, end: 0, matched: false, source: null })
+const unmatched = (text: string): Figure => ({ text, matched: false, source: null })
 
 describe('figureCursor', () => {
   it('splits chunks around figures in order and carries the cursor across chunks', () => {

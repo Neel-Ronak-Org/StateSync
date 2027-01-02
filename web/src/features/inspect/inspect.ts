@@ -1,115 +1,86 @@
-// Pure logic for the Pipeline Inspector: turns an answer's trace into the steps the page shows.
-// Nothing here fetches or renders; every function is tested in inspect.test.ts.
+// The Inspector's logic: turns an answer's trace into the steps the page shows. Nothing here fetches or renders.
 
-import type { FrontDoorTrace, InspectPassage, ModelCall, RetrievalTrace, SchemaGraph, StateTrace } from '@/api/types'
+import type { Passage, SchemaGraph, Trace, Turn } from '@/api/types'
 
-export type StepId = 'router' | 'search' | 'rerank' | 'sql' | 'writer'
-export type PathRoute = 'sql' | 'docs' | 'hybrid' | 'neither'
+export type StepId = 'router' | 'database' | 'search' | 'order' | 'writer'
 
-export function frontDoor(trace: StateTrace | null | undefined): FrontDoorTrace | null {
-  const fd = trace?.front_door
-  return fd && typeof fd === 'object' ? (fd as FrontDoorTrace) : null
+/** The steps that ran for this answer, in order. */
+export function stepsOf({ route, trace }: Pick<Turn, 'route' | 'trace'>): StepId[] {
+  const steps: StepId[] = ['router']
+  if (route === 'sql' || route === 'hybrid') steps.push('database')
+  if (trace.search) steps.push('search')
+  if (trace.search?.scored) steps.push('order')
+  return [...steps, 'writer']
 }
 
-export function retrievalTrace(trace: StateTrace | null | undefined): RetrievalTrace | null {
-  const rt = trace?.retrieval_trace
-  return rt && typeof rt === 'object' && Array.isArray((rt as RetrievalTrace).passages) ? (rt as RetrievalTrace) : null
-}
-
-/** The route the answer took, as the flow diagram draws it. */
-export function pathRoute(trace: StateTrace | null | undefined): PathRoute {
-  const route = trace?.route as string | null | undefined
-  if (route === 'sql' || route === 'docs' || route === 'hybrid') return route
-  return 'neither'
-}
-
-/** Which steps of the flow ran for this route, in order. */
-export function stepsFor(route: PathRoute, hasReranking: boolean): StepId[] {
-  if (route === 'neither') return ['router', 'writer']
-  if (route === 'sql') return ['router', 'sql', 'writer']
-  const docs: StepId[] = hasReranking ? ['search', 'rerank'] : ['search']
-  return route === 'docs' ? ['router', ...docs, 'writer'] : ['router', 'sql', ...docs, 'writer']
-}
-
-/** Rank (from 1) of each passage by one score, highest first; ties keep list order. Passages without the score get null. */
-export function ranksBy(passages: InspectPassage[], key: 'score' | 'jev_score'): Map<string, number | null> {
-  const scored = passages
-    .map((p, i) => ({ id: p.chunk_id, value: p[key], i }))
-    .filter((x): x is { id: string; value: number; i: number } => typeof x.value === 'number')
-    .sort((a, b) => b.value - a.value || a.i - b.i)
-  const out = new Map<string, number | null>(passages.map((p) => [p.chunk_id, null]))
-  scored.forEach((x, rank) => out.set(x.id, rank + 1))
-  return out
+/** How long each step took. Completing and splitting the question belong to choosing the source. */
+export function stepTimes(trace: Trace): Partial<Record<StepId, number>> {
+  const sum = (...names: string[]) =>
+    trace.steps.filter((s) => names.includes(s.name)).reduce((total, s) => total + s.ms, 0)
+  return {
+    router: sum('question', 'route', 'split'),
+    database: sum('database'),
+    search: trace.search?.ms.search,
+    order: trace.search?.ms.order,
+    writer: sum('answer'),
+  }
 }
 
 export interface RankRow {
-  passage: InspectPassage
-  dense: number | null
-  jev: number | null
-  final: number
+  passage: Passage
+  /** Its place in the order the writer is given, from 1. */
+  place: number
   /** Among the passages the answer writer reads. */
   read: boolean
-  /** Places gained (positive) between the search's order and the writer's order. */
+  /** Places gained (positive) or lost against the order the search returned. */
   moved: number
 }
 
-/** One row per candidate, in the writer's order, with its rank at every stage. */
-export function rankRows(rt: RetrievalTrace): RankRow[] {
-  const dense = ranksBy(rt.passages, 'score')
-  const jev = ranksBy(rt.passages, 'jev_score')
-  return rt.passages.map((p, i) => {
-    const final = p.rank_final ?? i + 1
-    return {
-      passage: p,
-      dense: dense.get(p.chunk_id) ?? null,
-      jev: jev.get(p.chunk_id) ?? null,
-      final,
-      read: final <= rt.settings.window,
-      moved: p.rank_searched ? p.rank_searched - final : 0,
-    }
-  })
+export function rankRows(passages: Passage[], read: number): RankRow[] {
+  return passages.map((passage, i) => ({
+    passage,
+    place: i + 1,
+    read: i < read,
+    moved: passage.rank_searched - (i + 1),
+  }))
 }
 
-/** How many passages Jev moved into, and out of, the writer's window. */
-export function windowChanges(rows: RankRow[], window: number): { movedIn: number; movedOut: number } {
-  let movedIn = 0
-  let movedOut = 0
-  for (const r of rows) {
-    const before = r.passage.rank_searched
-    if (!before) continue
-    if (before > window && r.final <= window) movedIn += 1
-    if (before <= window && r.final > window) movedOut += 1
-  }
-  return { movedIn, movedOut }
+/** How many of the passages that are read were not among the first `read` of the search. */
+export function movedIn(rows: RankRow[], read: number): number {
+  return rows.filter((r) => r.read && r.passage.rank_searched > read).length
 }
 
-/** The documents the first round picked, in order of their best passage, with how many passages each had. */
-export function documentsOf(passages: InspectPassage[]): { document_id: string; title: string; passages: number; best: number }[] {
-  const seen = new Map<string, { document_id: string; title: string; passages: number; best: number }>()
+export interface FoundDocument {
+  document_id: string
+  title: string
+  passages: number
+}
+
+/** The documents the passages come from, in first-seen order, with how many passages each has. */
+export function documentsOf(passages: Passage[]): FoundDocument[] {
+  const seen = new Map<string, FoundDocument>()
   for (const p of passages) {
     const cur = seen.get(p.document_id)
     if (cur) {
       cur.passages += 1
-      cur.best = Math.max(cur.best, p.score)
     } else {
-      seen.set(p.document_id, { document_id: p.document_id, title: p.title || p.document_id, passages: 1, best: p.score })
+      seen.set(p.document_id, { document_id: p.document_id, title: p.title, passages: 1 })
     }
   }
   return [...seen.values()]
 }
 
-/** Jev's probabilities for the routing options, highest first, with the chosen one marked. */
-export function routeProbabilities(fd: FrontDoorTrace | null): { option: string; label: string; p: number; chosen: boolean }[] {
-  const probs = fd?.jev?.probabilities
-  if (!probs || typeof probs !== 'object') return []
-  const labels: Record<string, string> = {
-    sql: 'Database only', docs: 'Documents only', both: 'Both sources', hybrid: 'Both sources', neither: 'Neither source',
-    needs_database: 'Needs the database', needs_documents: 'Needs the documents',
-  }
-  const entries = Object.entries(probs).filter(([, v]) => typeof v === 'number')
-  const top = entries.reduce((best, [, v]) => Math.max(best, v), -1)
-  return entries
-    .map(([option, p]) => ({ option, label: labels[option] ?? option, p, chosen: p === top }))
+const ROUTE_OPTION: Record<string, string> = {
+  sql: 'Database only',
+  docs: 'Documents only',
+  both: 'Both sources',
+  neither: 'Neither source',
+}
+
+/** Jev's probability for each source, highest first; the first is the route taken. */
+export function routeProbabilities(trace: Trace): { option: string; label: string; p: number }[] {
+  return Object.entries(trace.router.probabilities ?? {})
+    .map(([option, p]) => ({ option, label: ROUTE_OPTION[option] ?? option, p }))
     .sort((a, b) => b.p - a.p)
 }
 
@@ -128,49 +99,42 @@ export function tablesUsed(sql: string | null | undefined, graph: SchemaGraph | 
   return graph.tables.map((t) => t.name).filter((n) => found.has(n))
 }
 
+const ROLE: Record<string, string> = {
+  'follow-up': 'Completing the question',
+  split: 'Splitting the question',
+  sql: 'Writing the query',
+  answer: 'Writing the answer',
+}
+
 export interface CostRow {
   step: string
-  detail: string
-  calls: number
-  tokensIn: number
-  tokensOut: number
+  by: string
   ms: number
+  tokensIn?: number
+  tokensOut?: number
+  failed?: boolean
 }
 
-const ROLE_LABELS: Record<string, string> = {
-  supervisor: 'Router (LLM)', front_door: 'Router (LLM)', normalizer: 'Language check', rewriter: 'Follow-up rewrite',
-  sql: 'SQL writer', synthesizer: 'Answer writer', decomposer: 'Question split', judge: 'Judge',
-}
-
-/** Every model step of the answer in order: the LLM calls, plus Jev's routing and passage scoring (which are not LLM calls). */
-export function costRows(trace: StateTrace | null | undefined): CostRow[] {
+/** Every model that worked on the answer: Jev's two jobs, then each call to a language model. */
+export function costRows(trace: Trace): CostRow[] {
   const rows: CostRow[] = []
-  const fd = frontDoor(trace)
-  if (fd?.jev) {
-    rows.push({ step: 'Router (Jev)', detail: String(fd.jev.model ?? 'jev'), calls: 1, tokensIn: 0, tokensOut: 0, ms: Number(fd.jev.ms ?? 0) })
+  if (trace.router.probabilities) {
+    rows.push({ step: 'Choosing the source', by: 'Jev', ms: trace.steps.find((s) => s.name === 'route')?.ms ?? 0 })
   }
-  for (const c of (trace?.calls ?? []) as ModelCall[]) {
-    rows.push({ step: ROLE_LABELS[c.role] ?? c.role, detail: c.model, calls: 1, tokensIn: c.tokens_in ?? 0, tokensOut: c.tokens_out ?? 0, ms: c.ms })
+  if (trace.search?.scored) {
+    rows.push({ step: `Ordering ${trace.search.scored} passages`, by: 'Jev', ms: trace.search.ms.order })
   }
-  const rt = retrievalTrace(trace)
-  if (rt) {
-    rows.push({ step: 'Documents search', detail: 'dense (two rounds)', calls: 2, tokensIn: 0, tokensOut: 0, ms: rt.ms.search })
-    if (rt.jev && rt.jev.scored + rt.jev.failed > 0) {
-      rows.push({ step: 'Passage scoring (Jev)', detail: `${rt.jev.scored} scored, ${rt.jev.failed} failed`, calls: rt.jev.scored + rt.jev.failed, tokensIn: 0, tokensOut: 0, ms: rt.ms.jev })
-    }
+  for (const c of trace.model_calls) {
+    rows.push({
+      step: ROLE[c.role] ?? c.role,
+      by: c.model,
+      ms: c.ms,
+      tokensIn: c.tokens_in,
+      tokensOut: c.tokens_out,
+      failed: Boolean(c.error),
+    })
   }
   return rows
-}
-
-export function formatMs(ms: number | null | undefined): string {
-  if (ms == null || !Number.isFinite(ms)) return '—'
-  return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`
-}
-
-/** A passage's label: its document title (or id) and page. */
-export function passageLabel(p: Pick<InspectPassage, 'title' | 'document_id' | 'page'>): string {
-  const title = p.title || p.document_id
-  return p.page == null ? title : `${title}, p. ${p.page}`
 }
 
 /** Lays tables out in columns of roughly equal height: returns each table's column and its y offset, plus the canvas size. */

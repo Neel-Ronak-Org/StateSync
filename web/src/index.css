@@ -55,7 +55,7 @@
 }
 
 :root {
-    /* Light theme (docs: web/DESIGN.md §2). Hex, so charts and CSS agree. */
+    /* Light theme. Hex, so charts and CSS agree. */
     --background: #f5f7fb;
     --foreground: #0f172a;
     --card: #ffffff;
@@ -172,7 +172,7 @@
   }
 }
 
-/* ── Motion (web/DESIGN.md §3) ─────────────────────────────────────────────── */
+/* ── Motion ─────────────────────────────────────────────── */
 
 @keyframes shimmer {
   from { background-position: -200% 0; }

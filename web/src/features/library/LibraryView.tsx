@@ -154,7 +154,7 @@ function tabFromHash(hash: string): LibraryTab {
   return hash.replace(/^#\/?/, '').split('/')[1] === 'databases' ? 'databases' : 'documents'
 }
 
-/** The Data sources page (web/DESIGN.md §6b): the databases and document folders, added once and chosen per
+/** The Data sources page: the databases and document folders, added once and chosen per
  * workspace. A Databases tab and a Documents tab (folders on the left, the selected folder's documents on the
  * right). */
 export function LibraryView() {

@@ -7,8 +7,8 @@ import { SchemaDiagram } from '@/features/inspect/SchemaDiagram'
 /** The workspace's database as a diagram: every table, its columns and the keys that link them. */
 export function SchemaTab({ workspaceId }: { workspaceId: string }) {
   const { data, isLoading, error } = useQuery({
-    queryKey: ['schema-graph', workspaceId],
-    queryFn: () => api.workspaceSchemaGraph(workspaceId),
+    queryKey: ['workspace-tables', workspaceId],
+    queryFn: () => api.workspaceTables(workspaceId),
     staleTime: 5 * 60 * 1000,
   })
 

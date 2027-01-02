@@ -1,22 +1,16 @@
 import { ChevronRight, Database, FileSearch, ListOrdered, PenLine, Split } from 'lucide-react'
 
-import { formatMs, type PathRoute, type StepId } from '@/features/inspect/inspect'
+import type { Turn } from '@/api/types'
+import type { StepId } from '@/features/inspect/inspect'
+import { formatMs, ROUTE_LABEL } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 interface PipelineFlowProps {
-  route: PathRoute
-  /** The steps that ran, in order (inspect.stepsFor). */
+  reply: Turn
+  /** The steps that ran (inspect.stepsOf), and how long each took. */
   steps: StepId[]
-  /** Time spent in each step, when known. */
   times: Partial<Record<StepId, number>>
-  /** What the re-ranking step used, e.g. "bge + Jev". */
-  rerankLabel: string
-  routerLabel: string
   onSelect: (step: StepId) => void
-}
-
-const ROUTE_LABEL: Record<PathRoute, string> = {
-  sql: 'Database', docs: 'Documents', hybrid: 'Database + documents', neither: 'Neither source',
 }
 
 function Node({
@@ -60,47 +54,36 @@ function Arrow({ active }: { active: boolean }) {
   return <ChevronRight className={cn('size-4 shrink-0', active ? 'text-primary' : 'text-muted-foreground/40')} />
 }
 
-/** The pipeline as a diagram: router, then the database lane and the documents lane, then the answer writer. */
-export function PipelineFlow({ route, steps, times, rerankLabel, routerLabel, onSelect }: PipelineFlowProps) {
-  const ran = (s: StepId) => steps.includes(s)
-  const dbLane = ran('sql')
-  const docsLane = ran('search')
+/** The pipeline as a diagram: the router, the database lane and the documents lane, then the answer writer. */
+export function PipelineFlow({ reply, steps, times, onSelect }: PipelineFlowProps) {
+  const node = (id: StepId, title: string, subtitle: string, icon: typeof Database) => (
+    <Node id={id} title={title} subtitle={subtitle} icon={icon} active={steps.includes(id)} time={times[id]} onSelect={onSelect} />
+  )
+  const wrote = reply.trace.model_calls.some((c) => c.role === 'answer')
 
   return (
     <div data-testid="pipeline-flow" className="rounded-xl border bg-muted/30 p-3">
       <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
         <Split className="size-3.5" />
         <span>
-          Route taken: <span className="font-medium text-foreground">{ROUTE_LABEL[route]}</span>. Click a step to jump to it.
+          Route taken: <span className="font-medium text-foreground">{ROUTE_LABEL[reply.route]}</span>. Click a step to jump to it.
         </span>
       </div>
       <div className="flex items-center gap-2">
         <div className="w-44 shrink-0">
-          <Node id="router" title="Router" subtitle={routerLabel} icon={Split} active time={times.router} onSelect={onSelect} />
+          {node('router', 'Router', reply.trace.router.probabilities ? 'one question to Jev' : 'Jev not reached', Split)}
         </div>
         <Arrow active />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
+          {node('database', 'Database', 'write, check and run SQL', Database)}
           <div className="flex items-center gap-2">
-            <Node id="sql" title="Database" subtitle="write, check and run SQL" icon={Database} active={dbLane} time={times.sql} onSelect={onSelect} />
-          </div>
-          <div className="flex items-center gap-2">
-            <Node id="search" title="Documents search" subtitle="two rounds" icon={FileSearch} active={docsLane} time={times.search} onSelect={onSelect} />
-            <Arrow active={ran('rerank')} />
-            <Node id="rerank" title="Re-ranking" subtitle={rerankLabel} icon={ListOrdered} active={ran('rerank')} time={times.rerank} onSelect={onSelect} />
+            {node('search', 'Documents search', 'two rounds', FileSearch)}
+            <Arrow active={steps.includes('order')} />
+            {node('order', 'Re-ranking', 'Jev', ListOrdered)}
           </div>
         </div>
         <Arrow active />
-        <div className="w-44 shrink-0">
-          <Node
-            id="writer"
-            title="Answer writer"
-            subtitle={route === 'neither' ? 'fixed reply, no model' : 'LLM writes the answer'}
-            icon={PenLine}
-            active
-            time={times.writer}
-            onSelect={onSelect}
-          />
-        </div>
+        <div className="w-44 shrink-0">{node('writer', 'Answer writer', wrote ? 'one model call' : 'fixed reply, no model', PenLine)}</div>
       </div>
     </div>
   )

@@ -2,11 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { api } from '@/api/client'
 
-/**
- * The orchestrator's /health, shared by the dataset picker and the connection
- * light. Polled every 30 s so a stopped stack or a missing model shows within
- * half a minute, not only when the next question fails.
- */
+/** Whether the backend answers, asked every 30 seconds so that a stopped server shows before the next question. */
 export function useHealth() {
   return useQuery({
     queryKey: ['health'],

@@ -120,7 +120,7 @@ export function vegaConfig(): Record<string, unknown> {
       },
       line: { stroke: primary, strokeWidth: 2.5 },
     },
-    // A donut: the hole is config, because A7 keeps the mark a plain string.
+    // A donut: the hole is config, because a chart's mark is a plain word (check.ts).
     arc: { innerRadius: 48, padAngle: 0.012, cornerRadius: 3, stroke: surface, strokeWidth: 2 },
     rect: { cornerRadius: 2 },
     tick: { color: primary, thickness: 2 },

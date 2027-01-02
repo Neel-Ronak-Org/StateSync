@@ -3,7 +3,7 @@ import { Sparkles, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { ApiError } from '@/api/client'
-import type { CatalogEntry, Definition, SetupJob } from '@/api/types'
+import type { Note, Definition, DraftJob } from '@/api/types'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -16,11 +16,11 @@ const SOURCE_LABEL: Record<Definition['source'], string> = {
 }
 
 interface KnowledgeTabProps {
-  catalog: CatalogEntry[]
+  notes: Note[]
   definitions: Definition[]
-  draftJob: SetupJob | null
+  draftJob: DraftJob | null
   onStartDraft: () => Promise<unknown>
-  onSaveDescriptions: (
+  onSaveNotes: (
     items: { table_name: string; column_name: string; description: string | null }[],
   ) => Promise<unknown>
   onAddDefinition: (items: { term: string; definition: string }[]) => Promise<unknown>
@@ -28,13 +28,13 @@ interface KnowledgeTabProps {
   onApprove: () => Promise<unknown>
 }
 
-/** The Knowledge tab showing catalog descriptions, business terms, and approval. */
+/** The Knowledge tab what each table and column means, the business terms, and approving both. */
 export function KnowledgeTab({
-  catalog,
+  notes,
   definitions,
   draftJob,
   onStartDraft,
-  onSaveDescriptions,
+  onSaveNotes,
   onAddDefinition,
   onDeleteDefinition,
   onApprove,
@@ -51,10 +51,9 @@ export function KnowledgeTab({
   const [newDefinition, setNewDefinition] = useState('')
   const [isAddingDef, setIsAddingDef] = useState(false)
 
-  // Group catalog by table_name
-  const groupedCatalog = useMemo(() => {
-    const map = new Map<string, CatalogEntry[]>()
-    for (const entry of catalog) {
+  const byTable = useMemo(() => {
+    const map = new Map<string, Note[]>()
+    for (const entry of notes) {
       const list = map.get(entry.table_name) ?? []
       list.push(entry)
       map.set(entry.table_name, list)
@@ -69,17 +68,17 @@ export function KnowledgeTab({
       map.set(table, list)
     }
     return map
-  }, [catalog])
+  }, [notes])
 
   const changedEntries = useMemo(() => {
-    return catalog.filter((entry) => {
+    return notes.filter((entry) => {
       const key = `${entry.table_name}:${entry.column_name}`
       const val = edits[key]
       return val !== undefined && val !== (entry.description ?? '')
     })
-  }, [catalog, edits])
+  }, [notes, edits])
 
-  const described = catalog.filter((e) => e.description)
+  const described = notes.filter((e) => e.description)
   const approvedCount = described.filter((e) => e.approved).length
   const hasUnsaved = changedEntries.length > 0
   const approveBlocked = isDraftRunning || hasUnsaved || described.length === 0
@@ -102,7 +101,7 @@ export function KnowledgeTab({
           description: desc,
         }
       })
-      await onSaveDescriptions(items)
+      await onSaveNotes(items)
       setEdits({})
       toast.success('Descriptions saved')
     } catch (err) {
@@ -166,7 +165,7 @@ export function KnowledgeTab({
       {/* Top action bar / draft status */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          {!isDraftRunning && catalog.length > 0 && (
+          {!isDraftRunning && notes.length > 0 && (
             <Button onClick={handleDraftWithAi} className="gap-2">
               <Sparkles className="size-4" />
               Draft with AI
@@ -216,7 +215,7 @@ export function KnowledgeTab({
         </Alert>
       )}
 
-      {catalog.length === 0 && !isDraftRunning && (
+      {notes.length === 0 && !isDraftRunning && (
         <div className="rounded-xl border border-dashed p-8 text-center">
           <h3 className="text-sm font-medium text-foreground mb-1">No descriptions yet</h3>
           <p className="text-xs text-muted-foreground mb-4 max-w-sm mx-auto">
@@ -229,15 +228,15 @@ export function KnowledgeTab({
         </div>
       )}
 
-      {/* Catalog tables */}
-      {catalog.length > 0 && (
+      {/* Tables */}
+      {notes.length > 0 && (
         <div className="space-y-6">
           <h3 className="text-sm font-semibold tracking-tight text-foreground uppercase text-xs">
-            Schema Catalog
+            Tables and columns
           </h3>
 
           <div className="space-y-6">
-            {Array.from(groupedCatalog.entries()).map(([table, entries]) => (
+            {Array.from(byTable.entries()).map(([table, entries]) => (
               <div key={table} className="rounded-xl border bg-card overflow-hidden">
                 <div className="border-b bg-muted/40 px-4 py-2.5 flex items-center justify-between">
                   <span className="font-mono text-xs font-semibold text-foreground">{table}</span>
@@ -259,7 +258,7 @@ export function KnowledgeTab({
                     return (
                       <div
                         key={rowKey}
-                        data-testid="catalog-row"
+                        data-testid="note-row"
                         data-table={entry.table_name}
                         data-column={entry.column_name}
                         data-approved={String(entry.approved)}

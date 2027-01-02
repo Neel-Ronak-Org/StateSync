@@ -13,48 +13,30 @@ import { clearSignedIn, markSignedIn } from '@/lib/auth'
 interface SignInCardProps {
   onSuccess: () => void
   sessionExpiredMessage?: string | null
-  onAttemptStart?: () => void
-  onAttemptEnd?: () => void
 }
 
-export function SignInCard({
-  onSuccess,
-  sessionExpiredMessage,
-  onAttemptStart,
-  onAttemptEnd,
-}: SignInCardProps) {
-  const [tokenInput, setTokenInput] = useState('')
+export function SignInCard({ onSuccess, sessionExpiredMessage }: SignInCardProps) {
+  const [password, setPassword] = useState('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    const trimmed = tokenInput.trim()
-    if (!trimmed) return
+    if (!password) return
 
     setIsSubmitting(true)
     setErrorMessage(null)
-    onAttemptStart?.()
 
     try {
-      // The server checks the token and sets an HttpOnly session cookie; the token itself is
-      // not stored anywhere in the browser.
-      const session = await api.signIn(trimmed)
-      markSignedIn(session.principal_id)
-      setTokenInput('')
+      await api.signIn(password) // the server answers with an HttpOnly cookie; the password is not kept
+      markSignedIn()
+      setPassword('')
       onSuccess()
     } catch (err) {
       clearSignedIn()
-      if (err instanceof ApiError && err.status === 401) {
-        setErrorMessage('That token was not accepted. Check it and try again.')
-      } else if (err instanceof ApiError) {
-        setErrorMessage(err.message)
-      } else {
-        setErrorMessage('Failed to sign in. Please try again.')
-      }
+      setErrorMessage(err instanceof ApiError ? err.message : 'Signing in failed. Please try again.')
     } finally {
       setIsSubmitting(false)
-      onAttemptEnd?.()
     }
   }
 
@@ -67,7 +49,7 @@ export function SignInCard({
           <Brand className="mb-2" />
           <h1 className="text-lg font-semibold tracking-tight">Sign in to StateSync</h1>
           <CardDescription className="text-xs text-muted-foreground">
-            Paste the API token your administrator gave you.
+            Use the password your administrator gave you.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -79,23 +61,22 @@ export function SignInCard({
             )}
 
             <div className="space-y-1.5">
-              <Label htmlFor="api-token" className="text-xs font-medium">
-                API token
+              <Label htmlFor="password" className="text-xs font-medium">
+                Password
               </Label>
               <Input
-                id="api-token"
+                id="password"
                 type="password"
-                autoComplete="off"
-                placeholder="Token"
-                value={tokenInput}
-                onChange={(e) => setTokenInput(e.target.value)}
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 disabled={isSubmitting}
                 required
                 className="h-8 text-sm"
               />
             </div>
 
-            <Button type="submit" className="w-full h-8 text-sm" disabled={isSubmitting || !tokenInput.trim()}>
+            <Button type="submit" className="w-full h-8 text-sm" disabled={isSubmitting || !password}>
               {isSubmitting ? (
                 <>
                   <Loader2 className="size-3.5 animate-spin" />

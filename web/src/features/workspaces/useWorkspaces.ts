@@ -17,11 +17,11 @@ export function useWorkspaces(enabled = true) {
   })
 
   const createMutation = useMutation({
-    mutationFn: (body: { name: string; target_schema: string; business_context?: string }) =>
+    mutationFn: (body: { name: string; connection_id: string; business_context?: string }) =>
       api.createWorkspace(body),
     onSuccess: (res) => {
       queryClient.setQueryData(['workspace', res.workspace.workspace_id], { workspace: res.workspace })
-      void queryClient.invalidateQueries({ queryKey: ['library-connections'] })
+      void queryClient.invalidateQueries({ queryKey: ['connections'] })
       void queryClient.invalidateQueries({ queryKey: ['workspaces'] })
     },
   })
@@ -30,7 +30,7 @@ export function useWorkspaces(enabled = true) {
     mutationFn: (workspaceId: string) => api.deleteWorkspace(workspaceId),
     onSuccess: (_, workspaceId) => {
       queryClient.removeQueries({ queryKey: ['workspace', workspaceId] })
-      void queryClient.invalidateQueries({ queryKey: ['library-connections'] })
+      void queryClient.invalidateQueries({ queryKey: ['connections'] })
       void queryClient.invalidateQueries({ queryKey: ['workspaces'] })
     },
   })
@@ -81,30 +81,30 @@ export function useWorkspace(workspaceId: string | null) {
   }
 }
 
-/** Hook for the workspace column catalog and description updates. */
-export function useCatalog(workspaceId: string | null) {
+/** What each table and column means: the notes, and saving them. */
+export function useNotes(workspaceId: string | null) {
   const queryClient = useQueryClient()
 
   const query = useQuery({
-    queryKey: ['workspace-catalog', workspaceId],
-    queryFn: () => api.workspaceCatalog(workspaceId!),
+    queryKey: ['workspace-notes', workspaceId],
+    queryFn: () => api.notes(workspaceId!),
     enabled: Boolean(workspaceId),
   })
 
   const updateMutation = useMutation({
     mutationFn: (items: { table_name: string; column_name: string; description: string | null }[]) =>
-      api.updateDescriptions(workspaceId!, items),
+      api.saveNotes(workspaceId!, items),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['workspace-catalog', workspaceId] })
+      void queryClient.invalidateQueries({ queryKey: ['workspace-notes', workspaceId] })
       void queryClient.invalidateQueries({ queryKey: ['workspace', workspaceId] })
       void queryClient.invalidateQueries({ queryKey: ['workspaces'] })
     },
   })
 
   return {
-    catalog: query.data?.columns ?? [],
+    notes: query.data?.notes ?? [],
     isLoading: query.isLoading,
-    updateDescriptions: updateMutation.mutateAsync,
+    saveNotes: updateMutation.mutateAsync,
     isSaving: updateMutation.isPending,
     refetch: query.refetch,
   }
@@ -116,13 +116,13 @@ export function useDefinitions(workspaceId: string | null) {
 
   const query = useQuery({
     queryKey: ['workspace-definitions', workspaceId],
-    queryFn: () => api.workspaceDefinitions(workspaceId!),
+    queryFn: () => api.definitions(workspaceId!),
     enabled: Boolean(workspaceId),
   })
 
   const addMutation = useMutation({
     mutationFn: (items: { term: string; definition: string }[]) =>
-      api.updateDefinitions(workspaceId!, items),
+      api.saveDefinitions(workspaceId!, items),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['workspace-definitions', workspaceId] })
       void queryClient.invalidateQueries({ queryKey: ['workspace', workspaceId] })
@@ -166,7 +166,7 @@ export function useDraftStatus(workspaceId: string | null) {
 
   useEffect(() => {
     if (prevJobState.current === 'running' && job && (job.state === 'done' || job.state === 'failed')) {
-      void queryClient.invalidateQueries({ queryKey: ['workspace-catalog', workspaceId] })
+      void queryClient.invalidateQueries({ queryKey: ['workspace-notes', workspaceId] })
       void queryClient.invalidateQueries({ queryKey: ['workspace-definitions', workspaceId] })
       void queryClient.invalidateQueries({ queryKey: ['workspace', workspaceId] })
       void queryClient.invalidateQueries({ queryKey: ['workspaces'] })
@@ -199,7 +199,7 @@ export function useApproveWorkspace(workspaceId: string | null) {
     mutationFn: () => api.approveWorkspace(workspaceId!),
     onSuccess: (res) => {
       queryClient.setQueryData(['workspace', workspaceId], { workspace: res.workspace })
-      void queryClient.invalidateQueries({ queryKey: ['workspace-catalog', workspaceId] })
+      void queryClient.invalidateQueries({ queryKey: ['workspace-notes', workspaceId] })
       void queryClient.invalidateQueries({ queryKey: ['workspace-definitions', workspaceId] })
       void queryClient.invalidateQueries({ queryKey: ['workspaces'] })
     },
@@ -217,7 +217,7 @@ export function useExamples(workspaceId: string | null) {
 
   const query = useQuery({
     queryKey: ['workspace-examples', workspaceId],
-    queryFn: () => api.workspaceExamples(workspaceId!),
+    queryFn: () => api.examples(workspaceId!),
     enabled: Boolean(workspaceId),
   })
 

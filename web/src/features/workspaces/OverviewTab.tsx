@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react'
 import { BookOpenCheck, Check, Database, FileText, MessageSquareQuote, PenLine } from 'lucide-react'
 
-import type { CatalogEntry, Workspace } from '@/api/types'
+import type { Note, Workspace } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { useFolders, useWorkspaceFolders } from '@/features/library/useLibrary'
 import { useConnections } from '@/features/library/useConnections'
 
 interface OverviewTabProps {
   workspace: Workspace
-  catalog: CatalogEntry[]
+  notes: Note[]
   onOpenTab: (tab: string) => void
 }
 
@@ -47,17 +47,17 @@ function Step({ icon, title, done, children, action }: StepProps) {
 }
 
 /** The workspace at a glance: what it answers from, what the owner has told it, and where to change each. */
-export function OverviewTab({ workspace, catalog, onOpenTab }: OverviewTabProps) {
+export function OverviewTab({ workspace, notes, onOpenTab }: OverviewTabProps) {
   const { connections } = useConnections()
   const folders = useFolders()
   const chosen = useWorkspaceFolders(workspace.workspace_id)
 
-  const connection = connections.find((c) => c.connection_id === workspace.target_schema)
+  const connection = connections.find((c) => c.connection_id === workspace.connection_id)
   const chosenFolders = (folders.folders ?? []).filter((f) => (chosen.folderIds ?? []).includes(f.folder_id))
   const readyDocs = chosenFolders.reduce((n, f) => n + f.ready_count, 0)
-  const described = catalog.filter((e) => e.description)
+  const described = notes.filter((e) => e.description)
   const approvedNotes = described.filter((e) => e.approved).length
-  const tables = new Set(catalog.map((e) => e.table_name)).size
+  const tables = new Set(notes.map((e) => e.table_name)).size
 
   const edit = (tab: string, label: string) => (
     <Button variant="outline" size="sm" onClick={() => onOpenTab(tab)}>

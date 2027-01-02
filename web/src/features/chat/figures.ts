@@ -1,5 +1,5 @@
 /**
- * Figures in an answer's prose and where each came from (orchestrator/number_grounding.py).
+ * Figures in an answer's prose and where each came from (backend: pipeline/numbers.py).
  *
  * The server returns each figure's text in reading order. The answer is split
  * into paragraphs and list items before it is drawn, so offsets into the raw
@@ -8,15 +8,15 @@
  * places tied to their own sources.
  */
 
-import type { GroundedFigure } from '@/api/types'
+import type { Figure } from '@/api/types'
 
 export interface Segment {
   text: string
-  figure?: GroundedFigure
+  figure?: Figure
 }
 
 /** A cursor over the figures, shared by the chunks of one answer. */
-export function figureCursor(figures: GroundedFigure[] | undefined | null) {
+export function figureCursor(figures: Figure[] | undefined | null) {
   let next = 0
   const list = figures ?? []
   return function segments(chunk: string): Segment[] {
@@ -37,7 +37,7 @@ export function figureCursor(figures: GroundedFigure[] | undefined | null) {
 }
 
 /** What a reader sees on hover: where the figure came from, in words. */
-export function figureSource(figure: GroundedFigure): string {
+export function figureSource(figure: Figure): string {
   const s = figure.source
   if (!figure.matched || !s) return 'Not found in the result. Check it against the table.'
   if (s.kind === 'cell') return `From the result: row ${(s.row ?? 0) + 1}, ${s.column}`

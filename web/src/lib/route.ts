@@ -1,5 +1,5 @@
 /**
- * Hash routes (web/DESIGN.md §4): #/ask (the home), #/workspaces[/id] and #/library[/databases]
+ * Hash routes: #/ask (the home), #/workspaces[/id] and #/library[/databases]
  * (shown as "Data sources"). Anything else, such as an old link to a dashboard, opens Ask.
  */
 

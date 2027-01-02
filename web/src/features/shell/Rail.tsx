@@ -51,7 +51,7 @@ const rowButton =
   'relative flex h-9 w-full items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground outline-none transition-colors ' +
   'hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
 
-/** The navigation sidebar (web/DESIGN.md §4): labelled, grouped into using the system and setting it up. */
+/** The navigation sidebar: labelled, grouped into using the system and setting it up. */
 export function Rail({ route, onNavigate, devMode, onToggleDevMode, onSignOut }: RailProps) {
   const { theme, setTheme } = useTheme()
 
