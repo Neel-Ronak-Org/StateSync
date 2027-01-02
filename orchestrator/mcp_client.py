@@ -71,7 +71,7 @@ class MCPSession:
             base_url=self._base_url,
             timeout=httpx.Timeout(
                 # statement_timeout (ms→s) + network overhead buffer
-                (cfg.mcp.statement_timeout_ms / 1000) + cfg.mcp.network_overhead_s,  # noqa: literals — ms conversion
+                (cfg.mcp.statement_timeout_ms / 1000) + cfg.mcp.network_overhead_s,  # ms conversion
                 connect=cfg.mcp.connect_timeout_s,
             ),
             headers={

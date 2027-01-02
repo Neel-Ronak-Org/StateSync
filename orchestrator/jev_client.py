@@ -36,8 +36,8 @@ logger = logging.getLogger(__name__)
 JEV_KEY_FILE_ENV = "JEV_API_KEY_FILE"
 JEV_KEY_FILE_DEFAULT = "/run/secrets/opencode_api_key"
 USER_AGENT = "statesync-orchestrator/1.0"
-BODY_SNIPPET_CHARS = 200        # noqa: literals - how much of an error body goes into the error text
-_RETRY_STATUS_FLOOR = 500       # noqa: literals - 5xx is a server error, worth one retry
+BODY_SNIPPET_CHARS = 200        # how much of an error body goes into the error text
+_RETRY_STATUS_FLOOR = 500       # 5xx is a server error, worth one retry
 
 
 @dataclass
@@ -130,7 +130,7 @@ async def ask(state: str, questions: dict[str, Question], *,
     start = time.monotonic()
 
     def elapsed_ms() -> int:
-        return int((time.monotonic() - start) * 1000)    # noqa: literals - seconds to milliseconds
+        return int((time.monotonic() - start) * 1000)    # seconds to milliseconds
 
     try:
         key = _key()
@@ -142,7 +142,7 @@ async def ask(state: str, questions: dict[str, Question], *,
     def redact(text: str) -> str:
         return text.replace(key, "[redacted]")
 
-    attempts = 2        # noqa: literals - one try and one retry (the spec's single retry)
+    attempts = 2        # one try and one retry (the spec's single retry)
     error = "no attempt"
     try:
         async with httpx.AsyncClient(timeout=float(cfg.front_door.jev_timeout_s), transport=transport) as client:

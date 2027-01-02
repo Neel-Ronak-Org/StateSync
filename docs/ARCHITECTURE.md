@@ -1,8 +1,7 @@
 # How StateSync works
 
 This guide follows one question through the system, step by step: what happens, why it is built that way,
-what happens when a part fails, and where it is in the code. The numbers behind each choice are in
-[EVALUATION.md](EVALUATION.md).
+what happens when a part fails, and where it is in the code.
 
 ## The shape of it
 

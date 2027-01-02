@@ -418,7 +418,7 @@ async def answer_question(
     finally:
         stop_recording()
 
-    latency_ms = int((time.monotonic() - t0) * 1000)  # noqa: literals — ms conversion factor
+    latency_ms = int((time.monotonic() - t0) * 1000)  # ms conversion factor
 
     # Every figure in the answer, traced to a cell, a total, the question or a cited passage
     # (number_grounding.py, no model call). A figure found nowhere becomes a caveat under the answer.

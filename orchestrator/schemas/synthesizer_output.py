@@ -121,7 +121,7 @@ class Citation(BaseModel):
 
 class SynthesizerOutput(BaseModel):
     model_config = {"extra": "forbid"}
-    answer_text: str = Field(max_length=4000)  # noqa: literals — Pydantic class-level constraint; enforced by JSON Schema validator above
+    answer_text: str = Field(max_length=4000)  # Pydantic class-level constraint; enforced by JSON Schema validator above
     chart:       dict | None = None
     citations:   list[Citation] = Field(default_factory=list)
 

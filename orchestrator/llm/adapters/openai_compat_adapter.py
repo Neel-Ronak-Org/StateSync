@@ -258,7 +258,7 @@ class OpenAICompatAdapter:
             tokens_out=getattr(usage, "completion_tokens", 0) or 0,
             cached_tokens=getattr(details, "cached_tokens", 0) or 0,
             retries=retries,
-            waited_ms=int(waited_s * 1000),  # noqa: literals - seconds to milliseconds
+            waited_ms=int(waited_s * 1000),  # seconds to milliseconds
             rate_remaining_tokens=remaining,
             served_model=getattr(completion, "model", None),
             served_provider=getattr(completion, "provider", None),

@@ -1,8 +1,7 @@
 # The demo
 
 About 15 minutes. Every step shows one part of the system working and opens the Pipeline Inspector to show
-*how*. The explanations behind each part are in [ARCHITECTURE.md](ARCHITECTURE.md); the numbers in
-[EVALUATION.md](EVALUATION.md).
+*how*. The explanations behind each part are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Before (10 minutes ahead)
 

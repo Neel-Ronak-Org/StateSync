@@ -211,7 +211,7 @@ def test_accounting_defaults_when_provider_reports_nothing(key_file, monkeypatch
 
 
 def test_fail_fast_gives_up_when_total_wait_would_exceed_the_cap(key_file, monkeypatch):
-    monkeypatch.setattr(groq_mod, "_max_total_wait_s", lambda: 5.0)  # noqa: literals - seconds cap for the test
+    monkeypatch.setattr(groq_mod, "_max_total_wait_s", lambda: 5.0)  # seconds cap for the test
     attempts = int(cfg.models.max_retries) + 1
     adapter, recorder, sleeps = _adapter(PLAIN_MODEL, [_rate_limit("3")] * attempts, monkeypatch)
 

@@ -210,7 +210,7 @@ async def split_question_node(state_dict: dict[str, Any]) -> dict[str, Any]:
     start = int(time.monotonic() * 1000)
     tokens_in = tokens_out = calls = 0
     given: list[str] = state_dict.get("subtasks") or []
-    if len(given) == 2:  # noqa: literals - a split is exactly [database part, documents part]
+    if len(given) == 2:  # a split is exactly [database part, documents part]
         sql_part, doc_part = given
     else:
         sql_part, doc_part, tokens_in, tokens_out = await _split(question)
@@ -228,7 +228,7 @@ async def split_question_node(state_dict: dict[str, Any]) -> dict[str, Any]:
 # can be matched to its filings by title. With documents titled any other way nothing matches, and the
 # search covers all the workspace's documents.
 
-_YEAR_DIGITS = 4  # noqa: literals - a year word is four digits ("2022") or starts with four ("2023Q2")
+_YEAR_DIGITS = 4  # a year word is four digits ("2022") or starts with four ("2023Q2")
 
 
 def _letters_digits(text: str) -> str:

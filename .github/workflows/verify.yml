@@ -1,11 +1,11 @@
 # StateSync CI: every check that needs no running stack.
 #
-#   deterministic   Python: the settings lint (no limits written into the code) and the full test suite
-#                   (tests/), with the dependencies of both services installed from their manifests.
+#   deterministic   Python: the full test suite (tests/), with the dependencies of both services installed
+#                   from their manifests.
 #   web             the web app: lint, types, unit tests, and the browser suite with the API mocked.
 #
 # Not run here, because they need the whole stack and a model provider: the live demo check
-# (scripts/check_demo.py) and the live checks in scripts/verify_*.py. The last step says so in the log.
+# (scripts/check_demo.py). The last step says so in the log.
 
 name: verify
 
@@ -61,9 +61,6 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r /tmp/requirements-ci.txt
 
-      - name: Settings lint (no configurable numbers written into the code)
-        run: ./scripts/lint-no-literals.sh
-
       - name: Tests (pytest)
         run: python -m pytest tests/ -q
 
@@ -74,7 +71,6 @@ jobs:
           ============================================================
           NOT COVERED BY CI (needs the full stack, run locally):
             docker compose up -d
-            python3 scripts/verify_deployed.py   # the running images match the repository
             python3 scripts/check_demo.py        # the demo questions, end to end
             cd web && STATESYNC_LIVE=1 npx playwright test
           ============================================================

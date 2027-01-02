@@ -120,7 +120,7 @@ assert len(_REGISTERED_TOOLS) <= TOOL_CEILING, (
 
 
 
-RPC_UNAUTHORIZED = -32001  # noqa: literals - JSON-RPC implementation-defined server error (-32000..-32099)
+RPC_UNAUTHORIZED = -32001  # JSON-RPC implementation-defined server error (-32000..-32099)
 
 
 def _serialize_json(obj: Any) -> Any:

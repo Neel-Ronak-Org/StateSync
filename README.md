@@ -65,9 +65,10 @@ decisions, on held-out data with baselines fixed in advance. Main findings:
 - **Missing data:** Jev told intact schemas from ones missing the needed columns with AUROC 0.969.
 - **Wrong SQL:** Jev flagged wrong answers about as well as existing methods, but not better.
 
-The paper and its LaTeX source are in [paper/](paper/main.pdf). The experiment scripts and every result
-file are kept at the [`research-archive`](https://github.com/Neel-Ronak-Org/StateSync/tree/research-archive/research)
-tag.
+The paper's source is at the
+[`pre-rebuild-2027-01-02`](https://github.com/Neel-Ronak-Org/StateSync/tree/pre-rebuild-2027-01-02/paper) tag,
+and the experiment scripts and results are at the
+[`research-archive`](https://github.com/Neel-Ronak-Org/StateSync/tree/research-archive/research) tag.
 
 ## More
 
@@ -75,9 +76,6 @@ tag.
 |---|---|
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Using the app |
 | [docs/DEMO.md](docs/DEMO.md) | The demo, click by click |
-| [docs/DOCUMENTS_ENGINE.md](docs/DOCUMENTS_ENGINE.md) | Document search in depth |
-| [docs/EVALUATION.md](docs/EVALUATION.md) | The experiments that shaped the design |
-| [docs/RESULTS_EXPLAINED.md](docs/RESULTS_EXPLAINED.md) | Every number and how it was measured |
 
 **Tests:** `python -m pytest tests/ -q` for Python, and `cd web && npm run test:unit` for the web app.
 

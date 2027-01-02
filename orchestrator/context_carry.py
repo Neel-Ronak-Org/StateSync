@@ -26,10 +26,10 @@ from typing import Any, Mapping
 from config_loader import cfg
 
 # Four-digit years the module recognises, and the century a two-digit year ("FY22") is read in.
-_YEAR_MIN = 1990       # noqa: literals - the earliest year read
-_YEAR_MAX = 2039       # noqa: literals - the latest year read
-_CENTURY = 2000        # noqa: literals - FY22 is 2022 ...
-_PREV_CENTURY = 1900   # noqa: literals - ... and FY95 is 1995, whichever falls in range
+_YEAR_MIN = 1990       # the earliest year read
+_YEAR_MAX = 2039       # the latest year read
+_CENTURY = 2000        # FY22 is 2022 ...
+_PREV_CENTURY = 1900   # ... and FY95 is 1995, whichever falls in range
 
 ANAPHORS = (
     "it", "its", "it's", "they", "their", "them", "that company", "this company", "the company", "same",
@@ -99,7 +99,7 @@ def entities(text: str, names: list[str]) -> list[str]:
 
 def _year_of(digits: str) -> str | None:
     """A four-digit string for a year in range; a two-digit one is read in the century that puts it in range."""
-    if len(digits) == 4:  # noqa: literals - a full year
+    if len(digits) == 4:  # a full year
         return digits if _YEAR_MIN <= int(digits) <= _YEAR_MAX else None
     for century in (_CENTURY, _PREV_CENTURY):
         if _YEAR_MIN <= century + int(digits) <= _YEAR_MAX:

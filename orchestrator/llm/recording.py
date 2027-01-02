@@ -22,7 +22,7 @@ from llm.adapters.base import ChatModel, LLMResponse
 
 _CALLS: ContextVar[list[dict] | None] = ContextVar("model_calls", default=None)
 
-_MS_PER_S = 1000  # noqa: literals - seconds to milliseconds
+_MS_PER_S = 1000  # seconds to milliseconds
 
 
 def start_recording() -> list[dict]:

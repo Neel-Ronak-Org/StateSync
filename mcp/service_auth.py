@@ -28,7 +28,7 @@ from pathlib import Path
 
 TOKEN_FILE_ENV = "MCP_TOKEN_FILE"
 TOKEN_FILE_DEFAULT = "/run/secrets/mcp_token"
-MIN_TOKEN_CHARS = 32  # noqa: literals - 128 bits as hex; a shorter secret is refused at startup
+MIN_TOKEN_CHARS = 32  # 128 bits as hex; a shorter secret is refused at startup
 SCHEME = "Bearer "
 
 

@@ -60,7 +60,7 @@ _DEFINITION_SOURCES = frozenset({"ai", "owner"})
 
 
 _EXAMPLE_SOURCES = frozenset({"tile", "owner"})
-_SAMPLE_VALUE_MAX_CHARS = 80  # noqa: literals - a sample value is a hint for the drafter, not data
+_SAMPLE_VALUE_MAX_CHARS = 80  # a sample value is a hint for the drafter, not data
 _STOPWORDS = frozenset(
     "the a an of in on for to and or is are was were by with what which how many much per "
     "from at as that this these those be do does did show me list give total all each".split()

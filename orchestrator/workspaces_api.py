@@ -40,7 +40,7 @@ from workspace_setup import SetupJob, SetupRegistry, new_job, run_draft
 
 logger = logging.getLogger(__name__)
 
-HTTP_ACCEPTED = 202   # noqa: literals - HTTP status code
+HTTP_ACCEPTED = 202   # HTTP status code
 
 
 class CreateWorkspaceRequest(BaseModel):
