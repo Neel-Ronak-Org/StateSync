@@ -1,4 +1,4 @@
-"""Reading what the two models send back (llm.py, jev.py), and the chart the writer proposes."""
+"""Reading what the two models send back (llm.py, jev.py)."""
 
 from __future__ import annotations
 
@@ -6,10 +6,6 @@ import httpx
 import pytest
 
 from statesync import jev, llm
-from statesync.pipeline.write_answer import build_chart
-
-ROWS = [{"city": "Pune", "total": 10}, {"city": "Delhi", "total": 20}]
-X = {"field": "city", "type": "nominal"}
 
 
 @pytest.mark.parametrize("reply, value", [
@@ -61,26 +57,3 @@ async def test_anything_else_from_jev_means_unavailable(jev_says, replies):
     jev_says(*replies)
     with pytest.raises(jev.JevUnavailable):
         await jev.ask("...", QUESTIONS)
-
-
-def test_a_chart_is_drawn_from_the_result_not_from_what_the_model_sent():
-    chart = build_chart({"mark": "bar", "data": {"values": [{"city": "Goa"}]}, "title": " By city ",
-                         "encoding": {"x": X, "y": {"field": "total", "type": "quantitative", "aggregate": "sum"}}},
-                        ROWS, ["city", "total"])
-    assert chart["data"] == {"values": ROWS} and chart["title"] == "By city"
-    assert chart["encoding"]["y"] == {"field": "total", "type": "quantitative", "aggregate": "sum"}
-
-
-@pytest.mark.parametrize("shape", [
-    None, "bar", {"mark": "bar"}, {"mark": {"type": "bar"}, "encoding": {"x": X}},
-    {"mark": "geoshape", "encoding": {"x": X}},
-    {"mark": "bar", "encoding": {"x": {"field": "no_such_column", "type": "nominal"}}}])
-def test_an_unusable_chart_is_no_chart(shape):
-    assert build_chart(shape, ROWS, ["city", "total"]) is None
-
-
-def test_expressions_never_reach_the_chart():
-    chart = build_chart({"mark": "bar", "params": [{"expr": "x"}], "transform": [{"calculate": "x"}],
-                         "encoding": {"x": {**X, "axis": {"labelExpr": "x"}, "title": {"signal": "x"}},
-                                      "tooltip": {"expr": "x", "type": "nominal"}}}, ROWS, ["city", "total"])
-    assert chart.keys() == {"$schema", "mark", "data", "encoding"} and chart["encoding"] == {"x": X}

@@ -46,7 +46,7 @@ export function AskView({
         onSend={conversation.send}
         onRetry={conversation.retry}
         onUpdateTurn={conversation.updateTurn}
-        isPending={conversation.isPending}
+        progress={conversation.progress}
         workspace={workspace}
         devMode={devMode}
         headerExtra={picker}

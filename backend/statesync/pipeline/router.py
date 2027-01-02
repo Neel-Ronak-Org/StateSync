@@ -1,7 +1,7 @@
 """
 The router: which source does a question need, the database, the documents, both, or neither?
 
-It looks before it decides. Jev is shown the question, every table with its columns and what the rows cover
+It looks before it decides. Jev is shown the question, the tables with their columns and what the rows cover
 (describe.card), and the documents that match the question best, and answers one multiple-choice question with
 a probability for each option. The most likely option is the route. On 180 test questions this chose the right
 source 88% of the time, against 84% for a large language model asked the same thing, and in a fraction of the
@@ -21,6 +21,7 @@ from statesync.pipeline import describe
 from statesync.pipeline.documents import closest_passages
 from statesync.pipeline.state import Passage, Run
 from statesync.problem import Problem
+from statesync.store import workspaces
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +69,9 @@ async def choose_route(run: Run) -> None:
 
 async def _card(run: Run) -> str:
     try:
-        return await describe.card(run.workspace)
+        run.tables = await describe.tables_for(run.workspace, run.standalone)
+        known = await workspaces.knowledge(run.workspace["workspace_id"], run.standalone)
+        return describe.card(run.workspace, run.tables, known["definitions"])
     except Problem as exc:      # a database that is down must not stop a question the documents can answer
         logger.warning("router: no database description: %s", exc.message)
         return f"The database could not be read: {exc.message}"

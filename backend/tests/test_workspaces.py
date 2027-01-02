@@ -68,7 +68,7 @@ async def test_drafted_notes_are_used_only_once_approved_and_never_replace_the_o
 
     notes = {(n["table_name"], n["column_name"]): n for n in (await api.get(f"{url}/notes")).json()["notes"]}
     assert notes[("orders", "total")]["description"] == "Order value." and len(notes) == 10
-    assert (await workspaces.knowledge(workspace_id, "revenue?"))["notes"] == []      # drafted is not approved
+    assert (await workspaces.what_is_known(workspace_id))["orders", "total"]["note"] is None    # not approved yet
 
     await api.put(f"{url}/notes", json={"items": [
         {"table_name": "orders", "column_name": "total", "description": "Value in rupees."}]})
@@ -79,7 +79,7 @@ async def test_drafted_notes_are_used_only_once_approved_and_never_replace_the_o
     approved = (await api.post(f"{url}/approve")).json()
     assert approved["workspace"]["setup_state"] == "approved" and approved["approved_definitions"] == 1
     known = await workspaces.knowledge(workspace_id, "What was revenue in 2025?")
-    assert "Value in rupees." in [n["description"] for n in known["notes"]]
+    assert (await workspaces.what_is_known(workspace_id))["orders", "total"]["note"] == "Value in rupees."
     assert known["definitions"] == [{"term": "revenue", "definition": "Totals, without tax."}]
     assert (await workspaces.knowledge(workspace_id, "How many orders?"))["definitions"] == []
 

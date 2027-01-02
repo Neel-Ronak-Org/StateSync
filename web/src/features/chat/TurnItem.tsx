@@ -13,10 +13,22 @@ import { AnswerText } from '@/features/chat/AnswerText'
 import { ResultTable } from '@/features/chat/ResultTable'
 import { TurnActions } from '@/features/chat/TurnActions'
 import { pageLabel } from '@/lib/format'
-import type { ChatTurn } from '@/types/chat'
+import type { ChatTurn, Progress } from '@/types/chat'
+
+const STEP_LABEL: Record<string, string> = {
+  question: 'Reading the question…',
+  route: 'Choosing where to look…',
+  split: 'Splitting the question in two…',
+  database: 'Asking the database…',
+  correct: 'Correcting the query…',
+  documents: 'Searching the documents…',
+  answer: 'Writing the answer…',
+}
 
 interface TurnItemProps {
   turn: ChatTurn
+  /** Of the question being answered, when that is this one. */
+  progress: Progress | null
   devMode: boolean
   onOpenDetails: (turn: ChatTurn) => void
   onOpenInspector: (turn: ChatTurn) => void
@@ -25,7 +37,7 @@ interface TurnItemProps {
 }
 
 /** A question, and below it the wait, the error or the answer. */
-export function TurnItem({ turn, devMode, onOpenDetails, onOpenInspector, onRetry, onUpdateTurn }: TurnItemProps) {
+export function TurnItem({ turn, progress, devMode, onOpenDetails, onOpenInspector, onRetry, onUpdateTurn }: TurnItemProps) {
   const chartView = useRef<ChartView | null>(null)
   const [loadingRows, setLoadingRows] = useState(false)
   const { reply } = turn
@@ -51,10 +63,16 @@ export function TurnItem({ turn, devMode, onOpenDetails, onOpenInspector, onRetr
       </div>
 
       {turn.status === 'pending' && (
-        <div role="status" className="flex flex-col gap-2 py-2">
-          <span className="text-sm text-muted-foreground">Thinking…</span>
-          <Skeleton className="h-4 w-3/4" />
-          <Skeleton className="h-4 w-1/2" />
+        <div className="flex flex-col gap-2 py-2">
+          <span role="status" className="text-sm text-muted-foreground">{STEP_LABEL[progress?.step ?? ''] ?? 'Thinking…'}</span>
+          {progress?.text ? (
+            <AnswerText answer={progress.text} figures={undefined} />
+          ) : (
+            <>
+              <Skeleton className="h-4 w-3/4" />
+              <Skeleton className="h-4 w-1/2" />
+            </>
+          )}
         </div>
       )}
 

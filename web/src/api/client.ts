@@ -17,6 +17,7 @@ import type {
   LibraryDocument,
   LibraryFolder,
   NewConnection,
+  News,
   Note,
   Row,
   SchemaGraph,
@@ -53,54 +54,35 @@ function detailText(body: unknown): string | null {
   return null
 }
 
-export async function apiFetch<T>(
-  path: string,
-  options: {
-    method?: Method
-    body?: unknown
-    /** A raw file body (uploads): sent as is with its own Content-Type and X-Filename. */
-    upload?: { file: Blob; contentType: string; filename: string }
-    signal?: AbortSignal
-  } = {},
-): Promise<T> {
-  const { method = 'GET', body, upload, signal } = options
-  const headers: Record<string, string> = {}
+interface RequestOptions {
+  method?: Method
+  body?: unknown
+  /** A raw file body (uploads): sent as is with its own Content-Type and X-Filename. */
+  upload?: { file: Blob; contentType: string; filename: string }
+}
+
+/** A successful response, its body unread; anything else throws an ApiError. */
+async function request(path: string, { method = 'GET', body, upload }: RequestOptions): Promise<Response> {
+  const headers: Record<string, string> = { 'X-StateSync': '1' }
   if (upload) {
     headers['Content-Type'] = upload.contentType
     headers['X-Filename'] = encodeURIComponent(upload.filename)
   } else if (body !== undefined) {
     headers['Content-Type'] = 'application/json'
   }
-  headers['X-StateSync'] = '1'
-
-  let response: Response
-  try {
-    response = await fetch(`/api${path}`, {
-      method,
-      headers,
-      body: upload ? upload.file : body === undefined ? undefined : JSON.stringify(body),
-      signal,
-    })
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') throw err
+  const response = await fetch(`/api${path}`, {
+    method,
+    headers,
+    body: upload ? upload.file : body === undefined ? undefined : JSON.stringify(body),
+  }).catch(() => {
     throw new ApiError(0, "Can't reach StateSync. Is it running?")
-  }
+  })
+  if (response.ok) return response
 
-  let parsed: unknown = null
-  const text = await response.text()
-  if (text) {
-    try {
-      parsed = JSON.parse(text)
-    } catch {
-      parsed = null
-    }
-  }
-
-  if (response.ok) return parsed as T
-
+  const detail = detailText(await response.json().catch(() => null))
   if (response.status === 401) {
     if (path !== '/session') announceAuthExpired() // a wrong password is for the sign-in form to show
-    throw new ApiError(401, detailText(parsed) ?? 'Please sign in.')
+    throw new ApiError(401, detail ?? 'Please sign in.')
   }
   if (response.status === 429) {
     const header = response.headers.get('Retry-After')
@@ -111,7 +93,34 @@ export async function apiFetch<T>(
       seconds,
     )
   }
-  throw new ApiError(response.status, detailText(parsed) ?? `Request failed (HTTP ${response.status}).`)
+  throw new ApiError(response.status, detail ?? `Request failed (HTTP ${response.status}).`)
+}
+
+export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const text = await (await request(path, options)).text()
+  return (text ? JSON.parse(text) : null) as T
+}
+
+/** Ask a question and watch it being answered: `onNews` gets every step that begins and every piece of the answer.
+ * The reply is one JSON object per line, the finished answer last (backend/statesync/api/ask.py). */
+async function ask(
+  body: { question: string; workspace_id: string; session_id: string },
+  onNews: (news: News) => void,
+): Promise<Turn> {
+  const reader = (await request('/ask', { method: 'POST', body })).body!.pipeThrough(new TextDecoderStream()).getReader()
+  let unfinished = ''
+  for (;;) {
+    const { done, value } = await reader.read().catch(() => ({ done: true, value: undefined }))
+    if (done) throw new ApiError(0, 'The connection was lost. Reopen the conversation in a moment to see the answer.')
+    const lines = (unfinished + value).split('\n')
+    unfinished = lines.pop() ?? ''
+    for (const line of lines) {
+      const news = JSON.parse(line) as News | { turn: Turn } | { problem: string }
+      if ('turn' in news) return news.turn
+      if ('problem' in news) throw new ApiError(503, news.problem)
+      onNews(news)
+    }
+  }
 }
 
 const enc = encodeURIComponent
@@ -121,8 +130,7 @@ export const api = {
   signIn: (password: string) => apiFetch<null>('/session', { method: 'POST', body: { password } }),
   signOut: () => apiFetch<null>('/session', { method: 'DELETE' }),
 
-  ask: (body: { question: string; workspace_id: string; session_id: string }) =>
-    apiFetch<Turn>('/ask', { method: 'POST', body }),
+  ask,
   conversations: () => apiFetch<{ conversations: ConversationSummary[] }>('/conversations'),
   conversation: (sessionId: string) => apiFetch<{ turns: Turn[] }>(`/conversations/${enc(sessionId)}`),
   turnRows: (sessionId: string, turnIndex: number) =>

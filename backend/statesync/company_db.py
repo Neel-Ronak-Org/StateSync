@@ -74,6 +74,8 @@ class Column:
     type: str
     nullable: bool
     comment: str | None
+    holds: str = ""             # all its values or their range, when that is short (describe.py)
+    samples: list[str] = field(default_factory=list)     # otherwise a few values, when the workspace's notes have them
 
 
 @dataclass

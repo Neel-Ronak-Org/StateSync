@@ -10,14 +10,15 @@ import { EmptyState } from '@/features/chat/EmptyState'
 import { TurnItem } from '@/features/chat/TurnItem'
 import { copyToClipboard } from '@/lib/clipboard'
 import type { Workspace } from '@/api/types'
-import type { ChatTurn } from '@/types/chat'
+import type { ChatTurn, Progress } from '@/types/chat'
 
 interface ChatViewProps {
   turns: ChatTurn[]
   onSend: (question: string) => void
   onRetry: (turn: ChatTurn) => void
   onUpdateTurn: (turnId: string, updates: Partial<ChatTurn>) => void
-  isPending: boolean
+  /** Set while a question is being answered. */
+  progress: Progress | null
   workspace: Workspace | null
   devMode: boolean
   /** Shown in the header before "Copy conversation" (the workspace picker). */
@@ -29,7 +30,7 @@ export function ChatView({
   onSend,
   onRetry,
   onUpdateTurn,
-  isPending,
+  progress,
   workspace,
   devMode,
   headerExtra,
@@ -40,6 +41,7 @@ export function ChatView({
   const [inspectOpen, setInspectOpen] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
 
+  const isPending = progress !== null
   // Scroll to bottom when new turns arrive
   useEffect(() => {
     if (scrollRef.current) {
@@ -103,6 +105,7 @@ export function ChatView({
               <TurnItem
                 key={turn.id}
                 turn={turn}
+                progress={turn.status === 'pending' ? progress : null}
                 devMode={devMode}
                 onOpenDetails={handleOpenDetails}
                 onOpenInspector={(t) => {

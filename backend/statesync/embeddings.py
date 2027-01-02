@@ -7,6 +7,7 @@ The vectors have 384 numbers (passages.embedding in schema.sql); another model m
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 from functools import lru_cache
 
@@ -36,3 +37,18 @@ async def embed_passages(texts: list[str]) -> list[str]:
 
 async def embed_question(text: str) -> str:
     return (await asyncio.to_thread(_embed, [QUESTION_PREFIX + text]))[0]
+
+
+@lru_cache(maxsize=2000)
+def _numbers(text: str) -> list[float]:
+    return json.loads(_embed([text])[0])
+
+
+async def closest(question: str, texts: list[str], limit: int) -> list[int]:
+    """The positions of the `limit` texts closest in meaning to the question. For short lists that hardly change:
+    each text is embedded once and remembered."""
+    def rank() -> list[int]:
+        asked = json.loads(_embed([QUESTION_PREFIX + question])[0])
+        scores = [sum(a * b for a, b in zip(asked, _numbers(text), strict=True)) for text in texts]
+        return sorted(range(len(texts)), key=lambda i: -scores[i])[:limit]
+    return await asyncio.to_thread(rank)

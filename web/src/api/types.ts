@@ -37,6 +37,9 @@ export interface Turn {
   trace: Trace
 }
 
+/** What happens to a question while it is being answered: a step begins, or a piece of the answer is written. */
+export type News = { step: string } | { text: string }
+
 /** How the answer came about, for the Inspector (pipeline/state.py). */
 export interface Trace {
   /** The SQL is one the owner approved for this question. */
@@ -49,6 +52,7 @@ export interface Trace {
   router: RouterTrace
   database_part: string
   documents_part: string
+  /** Rows the model was shown after its first query failed. */
   samples: { table: string; rows: Row[] }[]
   failures: { sql: string; category: string; message: string }[]
   search: SearchTrace | null

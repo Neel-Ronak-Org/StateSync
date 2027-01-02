@@ -14,8 +14,9 @@ About two minutes and a few cents of model use.
 |---|---|---|---|---|
 | Before the rebuild | 37 / 40 | 18 / 21 | 39 / 40 | 8.6 s |
 | One backend, ten companies | 39 / 40 | 19 / 21 | 40 / 40 | 4.2 s |
+| One query written instead of two | 39 / 40 | 19 / 21 | 40 / 40 | 3.5 s |
 
 **How much to trust it.** One question is 2.5 points, so this catches a broken change, not a small improvement. The
 models are not deterministic and the wait depends on the model host: the same system took 20 to 40 seconds on other
-days. The second row also had it easier than the first: 10 companies instead of 32, and a simpler demo database with
+days. The later rows also had it easier than the first: 10 companies instead of 32, and a simpler demo database with
 better notes. Every answer behind these rows is in [results/](results/).

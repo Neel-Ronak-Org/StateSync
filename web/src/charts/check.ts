@@ -1,17 +1,15 @@
 /**
  * The last check on a chart before it is drawn.
  *
- * Vega-Lite can fetch data and evaluate expressions, and a chart's shape was chosen by a language model. The backend
- * builds every chart from a short list of known properties (pipeline/write_answer.py, build_chart); this checks the
- * result against the same list, without relying on it. Anything else is refused, never repaired: the answer is shown
- * without its chart.
+ * Vega-Lite can fetch data and evaluate expressions. The backend makes every chart from a few known properties
+ * (pipeline/chart.py); this checks the result against the same list, without relying on it. Anything else is refused,
+ * never repaired: the answer is shown without its chart.
  */
 
-const MARKS = ['bar', 'line', 'point', 'area', 'tick', 'rect', 'arc']
+const MARKS = ['bar', 'line']
 const TYPES = ['quantitative', 'nominal', 'ordinal', 'temporal']
-const AGGREGATES = ['sum', 'mean', 'count', 'min', 'max', 'median']
-const TOP_LEVEL = ['$schema', 'mark', 'data', 'encoding', 'title']
-const CHANNEL = ['field', 'type', 'aggregate', 'title', 'sort']
+const TOP_LEVEL = ['$schema', 'mark', 'data', 'encoding']
+const CHANNEL = ['field', 'type', 'title', 'sort']
 const SCHEMA = 'https://vega.github.io/schema/vega-lite/v5.json'
 const MAX_ROWS = 5000
 
@@ -32,7 +30,6 @@ export function problemsIn(chart: unknown): string[] {
 
   for (const key of Object.keys(spec)) check(TOP_LEVEL.includes(key), key, 'not allowed')
   check(spec.$schema === undefined || spec.$schema === SCHEMA, '$schema', `must be ${SCHEMA}`)
-  check(spec.title === undefined || typeof spec.title === 'string', 'title', 'must be text')
   check(MARKS.includes(spec.mark as string), 'mark', `must be one of ${MARKS.join(', ')}`)
 
   const data = asObject(spec.data) ?? {}
@@ -54,25 +51,6 @@ export function problemsIn(chart: unknown): string[] {
       check(typeof setting === 'string', `${place}/${key}`, 'must be text')
     }
     check(TYPES.includes(channel.type as string), `${place}/type`, `must be one of ${TYPES.join(', ')}`)
-    check(
-      channel.aggregate === undefined || AGGREGATES.includes(channel.aggregate as string),
-      `${place}/aggregate`,
-      `must be one of ${AGGREGATES.join(', ')}`,
-    )
   }
   return problems
-}
-
-// A column named like a year: the theme's compact number format would turn 2023 into "2.023k".
-const YEAR_FIELD = /(^|_)(year|yr|fy)(_|$)/i
-
-/** A checked chart with what the page decides added: its size, and plain numbers on a year axis. */
-export function readyToDraw(chart: Json, width: number, height: number): Json {
-  const encoding = Object.fromEntries(
-    Object.entries(chart.encoding as Record<string, Json>).map(([name, channel]) => {
-      const years = (name === 'x' || name === 'y') && channel.type === 'quantitative' && YEAR_FIELD.test(String(channel.field))
-      return [name, years ? { ...channel, axis: { format: 'd' } } : channel]
-    }),
-  )
-  return { ...chart, encoding, width, height }
 }

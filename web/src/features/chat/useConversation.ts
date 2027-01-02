@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { api, ApiError } from '@/api/client'
 import type { Turn } from '@/api/types'
 import { KEYS, readJson, readStored, writeJson, writeStored } from '@/lib/storage'
-import type { ChatTurn } from '@/types/chat'
+import type { ChatTurn, Progress } from '@/types/chat'
 
 const ROWS_KEPT = 200 // rows per answer kept across a reload, to stay inside the browser's storage limit
 
@@ -37,12 +37,22 @@ const answered = (reply: Turn): ChatTurn => ({
   reply,
 })
 
+/** The conversation as it was before a reload. An answer that was still being written is not waited for any more. */
+function storedThread(): ChatTurn[] {
+  return readJson<ChatTurn[]>(KEYS.thread, [], 'session').map((t) =>
+    t.status === 'pending'
+      ? { ...t, status: 'error', error: 'The page was reloaded before the answer came. Reopen the conversation to see it.' }
+      : t,
+  )
+}
+
 /** The conversation on the screen. It survives a reload; past ones are reopened from the server. */
 export function useConversation({ workspaceId, onWorkspaceChange }: UseConversationOptions) {
   const queryClient = useQueryClient()
   const [sessionId, setSessionId] = useState<string>(storedSessionId)
-  const [turns, setTurnsState] = useState<ChatTurn[]>(() => readJson<ChatTurn[]>(KEYS.thread, [], 'session'))
-  const [isPending, setIsPending] = useState(false)
+  const [turns, setTurnsState] = useState<ChatTurn[]>(storedThread)
+  /** Set while a question is being answered. Not part of the turn: it changes with every word. */
+  const [progress, setProgress] = useState<Progress | null>(null)
 
   const setTurns = useCallback((change: (turns: ChatTurn[]) => ChatTurn[]) => {
     setTurnsState((previous) => {
@@ -75,16 +85,18 @@ export function useConversation({ workspaceId, onWorkspaceChange }: UseConversat
         updateTurn(id, { status: 'error', error: 'Create a workspace first: a question is asked about its data.' })
         return
       }
-      setIsPending(true)
+      setProgress({ step: 'question', text: '' })
       try {
-        const reply = await api.ask({ question, session_id: sessionId, workspace_id: workspaceId })
+        const reply = await api.ask({ question, session_id: sessionId, workspace_id: workspaceId }, (news) =>
+          setProgress((p) => ('step' in news ? { step: news.step, text: '' } : { step: 'answer', text: (p?.text ?? '') + news.text })),
+        )
         updateTurn(id, { status: 'done', error: null, reply })
         void queryClient.invalidateQueries({ queryKey: ['conversations'] })
       } catch (err) {
         const error = err instanceof ApiError ? err.message : 'Something went wrong. Try again shortly.'
         updateTurn(id, { status: 'error', error })
       } finally {
-        setIsPending(false)
+        setProgress(null)
       }
     },
     [queryClient, sessionId, updateTurn, workspaceId],
@@ -121,5 +133,5 @@ export function useConversation({ workspaceId, onWorkspaceChange }: UseConversat
     [onWorkspaceChange, show],
   )
 
-  return { turns, sessionId, isPending, send, retry, newChat, open, updateTurn }
+  return { turns, sessionId, progress, send, retry, newChat, open, updateTurn }
 }

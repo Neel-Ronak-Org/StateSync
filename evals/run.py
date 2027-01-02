@@ -21,6 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from http.cookiejar import CookieJar
 from pathlib import Path
+from typing import Any
 
 from score import is_correct, right_source
 
@@ -39,20 +40,30 @@ class Api:
         self.workspace = next(w["workspace_id"] for w in workspaces if w["name"] == workspace)
 
     def call(self, method: str, path: str, body: dict | None = None) -> dict:
-        request = urllib.request.Request(
-            self.url + path, method=method, data=json.dumps(body).encode() if body else None,
-            headers={"X-StateSync": "1", "Content-Type": "application/json"})
-        with self.opener.open(request, timeout=300) as response:
+        with self._open(method, path, body) as response:
             return json.loads(response.read() or b"{}")
 
-    def ask(self, question: str, session: str) -> tuple[dict, float]:
-        """The reply and how long it took. The app limits questions per minute, so this waits when told to."""
+    def _open(self, method: str, path: str, body: dict | None) -> Any:
+        return self.opener.open(urllib.request.Request(
+            self.url + path, method=method, data=json.dumps(body).encode() if body else None,
+            headers={"X-StateSync": "1", "Content-Type": "application/json"}), timeout=300)
+
+    def ask(self, question: str, session: str) -> dict:
+        """The finished answer, with how long it took until the first words ("first_words") and until the end
+        ("seconds"). The app limits questions per minute, so this waits when told to."""
+        body = {"question": question, "workspace_id": self.workspace, "session_id": session}
         while True:
-            start = time.monotonic()
+            start, first_words = time.monotonic(), None
             try:
-                turn = self.call("POST", "/ask", {"question": question, "workspace_id": self.workspace,
-                                                  "session_id": session})
-                return turn, time.monotonic() - start
+                with self._open("POST", "/ask", body) as response:
+                    for news in map(json.loads, response):
+                        now = round(time.monotonic() - start, 1)
+                        if "text" in news and first_words is None:
+                            first_words = now
+                        if "turn" in news:
+                            return {**news["turn"], "first_words": first_words or now, "seconds": now}
+                        if "problem" in news:
+                            raise RuntimeError(news["problem"])
             except urllib.error.HTTPError as exc:
                 if exc.code != 429:
                     raise
@@ -65,15 +76,14 @@ def run_one(api: Api, question: dict) -> dict:
     try:
         if "after" in question:
             api.ask(question["after"], session)
-        turn, seconds = api.ask(question["question"], session)
+        turn = api.ask(question["question"], session)
         sources = [{"title": c["title"], "page": c["page"]} for c in turn["citations"] if c["kind"] == "passage"]
-        result |= {"seconds": round(seconds, 1), "route": turn["route"], "answer": turn["answer"], "sources": sources,
-                   "sql": turn["sql"], "correct": is_correct(question, turn["answer"], turn["rows"], turn["route"]),
+        result |= {key: turn[key] for key in ("first_words", "seconds", "route", "answer", "sql")}
+        result |= {"sources": sources, "correct": is_correct(question, turn["answer"], turn["rows"], turn["route"]),
                    "right_route": turn["route"] == ROUTES[question["kind"]],
                    "right_source": right_source(question, sources)}
-    except urllib.error.HTTPError as exc:
-        result |= {"correct": False, "right_route": False, "right_source": None,
-                   "error": f"HTTP {exc.code}: {exc.read().decode()[:300]}"}
+    except (RuntimeError, urllib.error.HTTPError) as exc:
+        result |= {"correct": False, "right_route": False, "right_source": None, "error": str(exc)}
     finally:
         with suppress(urllib.error.URLError):
             api.call("DELETE", f"/conversations/{session}")
@@ -86,12 +96,14 @@ def share(results: list[dict], field: str) -> str:
 
 
 def report(results: list[dict]) -> str:
-    lines = [f"{'':<12}{'answers right':>15}{'route right':>13}{'source right':>14}{'median wait':>13}"]
+    lines = [f"{'':<12}{'answers right':>15}{'route right':>13}{'source right':>14}{'first words':>13}{'complete':>10}"]
     groups = [(kind, [r for r in results if r["kind"] == kind]) for kind in ROUTES] + [("all", results)]
     for name, group in groups:
-        waits = [r["seconds"] for r in group if "seconds" in r]
+        answered = [r for r in group if "seconds" in r]
+        first, done = (f"{statistics.median(r[f] for r in answered):.1f} s" if answered else "-"
+                       for f in ("first_words", "seconds"))
         lines.append(f"{name:<12}{share(group, 'correct'):>15}{share(group, 'right_route'):>13}"
-                     f"{share(group, 'right_source'):>14}{f'{statistics.median(waits):.1f} s' if waits else '-':>13}")
+                     f"{share(group, 'right_source'):>14}{first:>13}{done:>10}")
     wrong = [r for r in results if not r["correct"]]
     if wrong:
         lines += ["", "Wrong:"]
