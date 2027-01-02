@@ -34,8 +34,8 @@ export function SearchStep({ search, passages }: DocumentStepProps) {
         </div>
       </div>
       <Note>
-        Passages are compared with the question by meaning. Round 1 picks the documents; round 2 searches again inside only
-        those, so tables and figures that do not read like the question are still found.
+        Round 1 compares passages with the question by meaning, to pick the documents. Round 2 searches inside only those, by
+        meaning and by the words they share with the question, so a table or a rare name is found too.
       </Note>
     </>
   )
@@ -103,7 +103,8 @@ export function OrderStep({ search, passages }: DocumentStepProps) {
                       </span>
                     </td>
                     <td className="p-2 text-right font-mono">
-                      #{passage.rank_searched} <span className="text-muted-foreground">({passage.score.toFixed(2)})</span>
+                      #{passage.rank_searched}{' '}
+                      <span className="text-muted-foreground">({passage.by_words ? 'words' : passage.score.toFixed(2)})</span>
                     </td>
                     <td className="p-2 text-right font-mono">{passage.relevance === null ? 'no reply' : passage.relevance.toFixed(2)}</td>
                     <td className="p-2 text-right font-mono text-muted-foreground"><Moved places={moved} /></td>

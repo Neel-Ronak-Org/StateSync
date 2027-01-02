@@ -10,10 +10,12 @@ export type ChartSpec = Record<string, unknown>
 /** Where the answer came from. */
 export type Route = 'sql' | 'docs' | 'hybrid' | 'neither'
 
-/** A query that ran (ref is its SQL), or a passage that was read (ref is its id). */
-export type Citation =
-  | { kind: 'sql'; ref: string }
-  | { kind: 'passage'; ref: string; title: string; page: number | null }
+/** The query that ran (ref is its SQL), or a page of a document (ref is the id of its first passage that was read).
+ * `number` is the [1] in the answer's text; an answer from the database alone has none. */
+export type Citation = { ref: string; number?: number } & (
+  | { kind: 'sql' }
+  | { kind: 'passage'; title: string; page: number | null }
+)
 
 /** One question and its answer: what POST /ask returns, and what a reopened conversation shows. */
 export interface Turn {
@@ -66,10 +68,12 @@ export interface Figure {
   text: string
   matched: boolean
   source: {
-    kind: 'cell' | 'text' | 'aggregate' | 'question' | 'passage' | 'derived'
+    kind: 'cell' | 'text' | 'aggregate' | 'question' | 'page' | 'derived'
     row?: number
     column?: string
     aggregate?: string
+    /** The cited page's number. */
+    number?: number
   } | null
 }
 
@@ -102,6 +106,8 @@ export interface Passage extends FoundPassage {
   relevance: number | null
   /** Its place before Jev re-ordered the list, from 1. */
   rank_searched: number
+  /** Found by the words it shares with the question, not by its meaning. */
+  by_words: boolean
 }
 
 export interface SearchTrace {

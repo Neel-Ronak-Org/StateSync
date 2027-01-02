@@ -9,8 +9,8 @@ from __future__ import annotations
 from statesync.pipeline import numbers as g
 
 
-def trace(text, rows, columns, question="", passages=()):
-    return g.trace_figures(text, rows, columns, question, list(passages))
+def trace(text, rows, columns, question="", pages=None):
+    return g.trace_figures(text, rows, columns, question, pages or {})
 
 
 ROWS = [{"city": "Mumbai", "n": 134, "total": 1204321.0, "share": 0.3351},
@@ -57,7 +57,8 @@ def test_figures_in_the_result_match_cells_totals_and_percentages():
 def test_invented_figures_are_flagged():
     result = trace("Mumbai grew 12% and averages 4,105 per order.", ROWS, COLS)
     assert result["unmatched"] == ["12%", "4,105"]
-    assert "figures not found in the result (12%, 4,105)" in g.caveat(result["unmatched"])
+    assert "figures not found in the result (12%, 4,105)" in g.caveat(result["unmatched"], result=True, pages=False)
+    assert "a figure not found in the result or the cited pages (12%)" in g.caveat(["12%"], result=True, pages=True)
 
 
 def test_precision_decides_the_match():
@@ -66,11 +67,20 @@ def test_precision_decides_the_match():
     assert trace("35,687.49", ROWS, COLS)["unmatched"] == ["35,687.49"]
 
 
-def test_the_question_and_cited_passages_are_sources_too():
+def test_the_question_and_the_cited_pages_are_sources_too():
     result = trace("The top 5 cities; the SLA is 36 hours.", ROWS, COLS, question="top 5 cities",
-                      passages=["Metro NCR | 36 hours | 2% penalty"])
-    kinds = [f["source"]["kind"] for f in result["figures"]]
-    assert kinds == ["question", "passage"]
+                   pages={2: "Metro NCR | 36 hours | 2% penalty"})
+    assert [f["source"] for f in result["figures"]] == [{"kind": "question"}, {"kind": "page", "number": 2}]
+
+
+def test_a_table_in_millions_matches_an_amount_in_words():
+    pages = {1: "Free cash flow | 5,855 | 7,012\nStores closed | 12"}
+    assert trace("It was $5,855 million, or $5.86 billion. [1]", [], [], pages=pages)["unmatched"] == []
+    assert trace("It was $12 million. [1]", [], [], pages=pages)["unmatched"] == ["12 million"]
+
+
+def test_source_numbers_are_not_figures():
+    assert _texts("It closed 257 stores [2], all in the United States [1][3].") == ["257"]
 
 
 def test_figures_inside_text_values_and_unicode_dates_are_not_flagged():

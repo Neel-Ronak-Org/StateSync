@@ -18,6 +18,11 @@ describe('figureCursor', () => {
     expect(second.map((s) => s.text).join('')).toBe('Delhi also had 134, up 12%.')
   })
 
+  it('does not find a figure inside a longer number', () => {
+    const [before, figure] = figureCursor([cell('21', 0, 'n')])('In 2021 it opened 21 stores.')
+    expect([before.text, figure.text]).toEqual(['In 2021 it opened ', '21'])
+  })
+
   it('leaves text untouched without figures', () => {
     expect(figureCursor(null)('No numbers here.')).toEqual([{ text: 'No numbers here.' }])
   })
@@ -30,10 +35,11 @@ describe('figureSource', () => {
       .toBe('Total of n in the result')
     expect(figureSource({ ...cell('2', 0, 'n'), source: { kind: 'aggregate', aggregate: 'count', column: 'rows' } }))
       .toBe('The number of rows in the result')
+    expect(figureSource({ ...cell('5', 0, 'n'), source: { kind: 'page', number: 2 } })).toBe('From source 2')
     expect(figureSource({ ...cell('5', 0, 'n'), source: { kind: 'question' } })).toBe('From your question')
     expect(figureSource({ ...cell('28', 0, 'name'), source: { kind: 'text', row: 0, column: 'name' } }))
       .toBe('Part of a value in the result: row 1, name')
     expect(figureSource({ ...cell('97%', 0, 'n'), source: { kind: 'derived' } })).toBe('Worked out from other figures in this answer')
-    expect(figureSource(unmatched('12%'))).toMatch(/^Not found in the result/)
+    expect(figureSource(unmatched('12%'))).toMatch(/^Not found in the sources/)
   })
 })

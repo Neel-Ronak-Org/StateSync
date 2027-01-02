@@ -5,7 +5,7 @@ import { ask, openApp } from './helpers'
 
 const passage = (n: number, searched: number, relevance: number): Passage => ({
   passage_id: `p-${n}`, document_id: 'd-1', title: 'Annual report 2022', page: n, content: `The text of page ${n}.`,
-  score: 0.7, relevance, rank_searched: searched,
+  score: 0.7, relevance, rank_searched: searched, by_words: n === 2,
 })
 
 test('shows every step behind an answer from both sources', async ({ page }) => {
@@ -50,6 +50,7 @@ test('shows every step behind an answer from both sources', async ({ page }) => 
   await expect(rows).toHaveCount(3)
   await expect(rows.nth(0)).toContainText('Annual report 2022, p. 3')
   await expect(rows.nth(2)).toHaveAttribute('data-read', 'false')
+  await expect(rows.nth(2)).toContainText('#2 (words)')
   await expect(inspector.getByTestId('inspect-step-order')).toContainText('Jev moved 1 passage into them')
   await rows.nth(0).click()
   await expect(inspector).toContainText('The text of page 3.')

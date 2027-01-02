@@ -11,7 +11,7 @@ import pytest
 EVALS = Path(__file__).resolve().parents[2] / "evals"
 sys.path.insert(0, str(EVALS))
 
-from score import is_correct, right_source  # noqa: E402
+from score import is_correct, right_source, sourced_statements  # noqa: E402
 
 NETFLIX = {"kind": "database", "numbers": [29697844000]}
 
@@ -52,6 +52,15 @@ def test_the_source_must_be_the_right_page_of_the_right_filing():
     assert not right_source(page, [{"title": "COCACOLA 2022 10K", "page": 35}])
     assert right_source({"document": "Coca-Cola 2021 10-K"}, [{"title": "COCACOLA 2021 10K", "page": 2}])
     assert right_source({}, []) is None
+
+
+@pytest.mark.parametrize("answer, counted", [
+    ("It closed 257 stores [1]. Sales fell.", (1, 2)),
+    ("The largest were:\n- Apple [1]\n- Sony [2] [3]", (2, 2)),
+    ("Sales fell in the U.S. by 3% [1]. [2] Costs rose.", (1, 2)),
+])
+def test_statements_with_a_source_are_counted(answer, counted):
+    assert sourced_statements(answer) == counted
 
 
 def test_the_questions_are_well_formed():

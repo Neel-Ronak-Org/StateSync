@@ -60,12 +60,18 @@ export const BY_STATUS: Answer = {
 /** An answer from a document. */
 export const FROM_DOCUMENT: Answer = {
   route: 'docs',
-  answer: 'Refunds are issued within 7 business days.',
+  answer: 'Refunds are issued within 7 business days [1].',
   sql: null,
   columns: [],
   rows: [],
-  citations: [{ kind: 'passage', ref: 'p-1', title: 'Refund policy', page: 3 }],
-  trace: { explanation: null },
+  citations: [{ kind: 'passage', ref: 'p-1', title: 'Refund policy', page: 3, number: 1 }],
+  trace: {
+    explanation: null,
+    passages: [{
+      passage_id: 'p-1', document_id: 'd-1', title: 'Refund policy', page: 3, content: 'We pay refunds within 7 business days.',
+      score: 0.7, relevance: 0.9, rank_searched: 1, by_words: false,
+    }],
+  },
 }
 
 const note = (table_name: string, column_name: string, sample_values: string[] = []): Note => ({

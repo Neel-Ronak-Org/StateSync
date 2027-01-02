@@ -124,11 +124,15 @@ test.describe('asking', () => {
     await expect(page.getByTestId('figures-check')).toHaveCount(0)
   })
 
-  test('a document answer names its source by title and page, and has no table', async ({ page }) => {
+  test('a document answer names its source by title and page, opens its text, and has no table', async ({ page }) => {
     const backend = await openApp(page)
     backend.reply(FROM_DOCUMENT)
     await ask(page, 'How fast are refunds issued?')
-    await expect(page.getByTestId('citations')).toContainText('Refund policy, p. 3')
+    await expect(page.getByTestId('citations')).toContainText('1Refund policy, p. 3')
+    await expect(page.getByTestId('answer-text')).toHaveText('Refunds are issued within 7 business days1.')
+    await page.getByRole('button', { name: 'Source 1: Refund policy, p. 3' }).click()
+    await expect(page.getByTestId('page-text')).toHaveText('We pay refunds within 7 business days.')
+    await page.keyboard.press('Escape')
     await expect(page.getByRole('table')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'How I got this' })).toHaveCount(0)
     await expect(page.getByTestId('query-chip')).toHaveCount(0)

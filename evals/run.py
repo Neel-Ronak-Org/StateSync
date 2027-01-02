@@ -23,7 +23,7 @@ from http.cookiejar import CookieJar
 from pathlib import Path
 from typing import Any
 
-from score import is_correct, right_source
+from score import is_correct, right_source, sourced_statements
 
 HERE = Path(__file__).parent
 ROUTES = {"database": "sql", "documents": "docs", "both": "hybrid", "neither": "neither"}
@@ -82,6 +82,8 @@ def run_one(api: Api, question: dict) -> dict:
         result |= {"sources": sources, "correct": is_correct(question, turn["answer"], turn["rows"], turn["route"]),
                    "right_route": turn["route"] == ROUTES[question["kind"]],
                    "right_source": right_source(question, sources)}
+        if turn["trace"]["passages"]:
+            result["sourced"], result["statements"] = sourced_statements(turn["answer"])
     except (RuntimeError, urllib.error.HTTPError) as exc:
         result |= {"correct": False, "right_route": False, "right_source": None, "error": str(exc)}
     finally:
@@ -104,6 +106,9 @@ def report(results: list[dict]) -> str:
                        for f in ("first_words", "seconds"))
         lines.append(f"{name:<12}{share(group, 'correct'):>15}{share(group, 'right_route'):>13}"
                      f"{share(group, 'right_source'):>14}{first:>13}{done:>10}")
+    counted = [r for r in results if r.get("statements")]
+    lines += ["", f"Statements from documents that name their source: {sum(r['sourced'] for r in counted)}"
+                  f"/{sum(r['statements'] for r in counted)}"]
     wrong = [r for r in results if not r["correct"]]
     if wrong:
         lines += ["", "Wrong:"]

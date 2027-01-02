@@ -10,7 +10,8 @@ import json
 import pytest
 
 from statesync import company_db, llm
-from statesync.pipeline import describe
+from statesync.pipeline import describe, documents
+from statesync.pipeline.cite import NO_PAGE_CITED
 from statesync.pipeline.write_answer import OUT_OF_SCOPE
 from statesync.pipeline.write_sql import RETRY_CAVEAT
 from statesync.store import library, workspaces
@@ -38,9 +39,9 @@ async def policy(workspace, word_vectors) -> None:
     """Two documents the workspace searches."""
     folder = await library.create_folder("Policies")
     await library.set_workspace_folders(workspace["workspace_id"], [folder["folder_id"]])
-    documents = {"Returns policy": ["Large refunds need approval from a manager.", "Gifts cannot be returned."],
-                 "Customer notes": ["Ben prefers deliveries on Saturday mornings."]}
-    for title, pages in documents.items():
+    texts = {"Returns policy": ["Large refunds, above 500, need approval from a manager.", "Gifts cannot be returned."],
+             "Customer notes": ["Ben prefers deliveries on Saturday mornings."]}
+    for title, pages in texts.items():
         document = await library.start_document(folder["folder_id"], title=title, filename=title,
                                                 content_type="text/plain", pages=len(pages), size=1, sha256=title)
         await library.add_passages(document, [{"ordinal": n, "page": n + 1, "text": t} for n, t in enumerate(pages)])
@@ -165,22 +166,47 @@ async def test_a_figure_that_is_not_in_the_result_is_pointed_out(ask, model, pla
 
 async def test_a_documents_question_reads_the_passages_in_jevs_order(ask, policy, model, played_jev):
     played_jev.route, played_jev.finds = "docs", "Gifts cannot"
-    model.replies["answer"] = ["Gifts cannot be returned."]
+    model.replies["answer"] = ["Gifts cannot be returned [1]."]
     turn = await ask("What is the returns policy on large refunds for gifts?")
     passages = turn["trace"]["passages"]
     assert (passages[0]["page"], passages[0]["relevance"]) == (2, 0.9) and passages[0]["rank_searched"] > 0
-    assert turn["citations"][0]["title"] == "Returns policy" and turn["citations"][0]["page"] == 2
+    cited, = turn["citations"]
+    assert (cited["title"], cited["page"], cited["number"]) == ("Returns policy", 2, 1)
     context = model.prompts["answer"][0]
+    assert "Source 1: Returns policy, page 2\n" in context
     assert context.index("Gifts cannot") < context.index("Large refunds")
     assert turn["sql"] is None and "sql" not in model.prompts
 
 
 async def test_data_the_database_lacks_is_looked_for_in_the_documents(ask, policy, model, played_jev):
     model.replies["sql"] = ["SELECT 'none' AS answer"]
-    model.replies["answer"] = ["A manager must approve it."]
+    model.replies["answer"] = ["The database does not say. A manager must approve it [1]."]
     turn = await ask("Who approves large refunds?")
-    assert turn["route"] == "sql" and turn["citations"][0]["kind"] == "passage"
+    assert turn["route"] == "sql" and [c["kind"] for c in turn["citations"]] == ["passage"]
     assert "does not hold the data" in model.prompts["answer"][0]
+
+
+async def test_a_source_number_that_was_never_given_is_removed(ask, policy, model, played_jev):
+    played_jev.route = "docs"
+    model.replies["answer"] = ["Gifts cannot be returned [9]."]
+    turn = await ask("Can gifts be returned?")
+    assert turn["answer"] == "Gifts cannot be returned." and turn["citations"] == []
+    assert turn["trace"]["caveats"] == [NO_PAGE_CITED]
+
+
+async def test_a_figure_on_a_page_that_is_not_cited_is_pointed_out(ask, policy, model, played_jev):
+    played_jev.route, played_jev.finds = "docs", "Gifts cannot"
+    model.replies["answer"] = ["Gifts up to 500 cannot be returned [1]."]      # 500 is on page 1, about refunds
+    turn = await ask("Can gifts be returned?")
+    assert turn["trace"]["figures"]["unmatched"] == ["500"] and "the cited pages" in turn["trace"]["caveats"][0]
+
+
+async def test_a_passage_is_also_found_by_the_words_it_shares(ask, policy, model, played_jev, monkeypatch):
+    monkeypatch.setattr(documents, "BY_MEANING", 1)
+    played_jev.route = "docs"
+    model.replies["answer"] = ["Gifts cannot be returned."]
+    passages = (await ask("Can gifts be returned? What about large refunds?"))["trace"]["passages"]
+    assert {p["by_words"] for p in passages} == {False, True}
 
 
 # ── From both, or neither ────────────────────────────────────────────────────
@@ -189,11 +215,12 @@ async def test_a_question_for_both_sources_is_split(ask, policy, model, played_j
     played_jev.route = "both"
     model.replies["split"] = [json.dumps({"database": "Who spent most?", "documents": "Who approves large refunds?"})]
     model.replies["sql"] = [BY_CUSTOMER]
-    model.replies["answer"] = ["Ben; a manager approves refunds."]
+    model.replies["answer"] = ["A manager approves refunds [2]. Ben spent most [1]."]
     turn = await ask("Who spent most, and who approves large refunds?")
     assert turn["trace"]["database_part"] == "Who spent most?"
     assert turn["trace"]["search"]["text"] == "Who approves large refunds?"
-    assert {c["kind"] for c in turn["citations"]} == {"sql", "passage"}
+    assert turn["answer"] == "A manager approves refunds [1]. Ben spent most [2]."
+    assert [(c["kind"], c["number"]) for c in turn["citations"]] == [("passage", 1), ("sql", 2)]
 
 
 async def test_a_documents_part_that_depends_on_the_database_waits_for_its_answer(ask, policy, model, played_jev):

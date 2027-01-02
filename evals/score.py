@@ -61,3 +61,11 @@ def right_source(question: dict, sources: list[dict]) -> bool | None:
     if "document" in question:
         return any(title_key(question["document"]) in title_key(s["title"]) for s in sources)
     return None
+
+
+def sourced_statements(answer: str) -> tuple[int, int]:
+    """How many of an answer's sentences and list items end with a source number, and how many there are."""
+    text = re.sub(r"([.!?])((?: \[\d+\])+)", r"\2\1", answer)          # "It fell. [2]" is "It fell [2]."
+    statements = [s for s in re.split(r"(?<=[.!?\]])\s+(?=[A-Z*])|\n+", text) if re.search(r"\w", s)]
+    statements = [s for s in statements if not s.rstrip("* ").endswith(":")]      # "The five largest were:"
+    return sum(bool(re.search(r"\[\d+\]", s)) for s in statements), len(statements)
