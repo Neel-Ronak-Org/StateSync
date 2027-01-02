@@ -142,7 +142,7 @@ def test_a_refused_query_is_classified_and_not_reported_as_executed(monkeypatch)
 
 def test_a_query_that_reads_no_table_is_no_data_source(monkeypatch):
     refused = {"ok": False, "error": {"sqlstate": None,
-                                      "message": "[Layer 1 Gate] Rejected: statement reads no table (a constant answer)."}}
+                                      "message": "[Layer 1 Gate] Rejected: the query reads no table, so it cannot answer from the data."}}
     World(monkeypatch, ["SELECT 'not available'", "SELECT 'not available'"], [refused])
     assert RUN(sa.sql_agent_node(_state()))["errors"][0]["category"] == "no_data_source"
 

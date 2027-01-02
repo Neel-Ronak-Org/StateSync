@@ -4,11 +4,8 @@ data.run_select and data.sample_rows: the only way a model-written query reaches
 
 A model's SQL is untrusted, so it passes three independent layers; any one of them alone stops a write:
 
-  Layer 1, the statement gate (this file): the SQL is parsed with pglast, the real PostgreSQL parser (not a
-    regex). It must be exactly one SELECT at the top of the parse tree: no second statement, no data-
-    modifying CTE (WITH ... AS (INSERT ...)), no dangerous function (file access, sleeping, server
-    administration), no StateSync internal schema, and it must read a table (a query that reads none
-    usually means the database does not hold the answer).
+  Layer 1, the statement gate (sql_gate.py): exactly one SELECT, over the workspace's own tables, calling
+    only functions on its list.
   Layer 2, the session (db.py): a READ ONLY transaction with a statement time limit
     ([mcp] statement_timeout_ms), always rolled back.
   Layer 3, the login (migrations): the role the query runs as may only SELECT. A write that somehow reached
@@ -32,167 +29,32 @@ from config_loader import cfg as _cfg
 
 logger = logging.getLogger(__name__)
 
-# ── Layer 1: the pglast parser gate ──────────────────────────────────────────
-# A hard dependency: without the parser the server does not start, so layer 1 can never be silently skipped.
+# ── Layer 1: the statement gate (sql_gate.py) ────────────────────────────────
 import pglast  # noqa: E402
-from pglast import parse_sql  # noqa: E402
 from pglast.visitors import Visitor  # noqa: E402
 
-# Statement types that must never appear in submitted SQL
-_REJECTED_STATEMENT_TYPES = {
-    "InsertStmt", "UpdateStmt", "DeleteStmt", "CreateStmt", "DropStmt",
-    "AlterTableStmt", "TruncateStmt", "GrantStmt", "CopyStmt",
-    "TransactionStmt", "CallStmt", "DoStmt",
-    # EXPLAIN ANALYZE reaches the engine; plain EXPLAIN does not but we reject both
-    "ExplainStmt",
-}
+import sql_gate  # noqa: E402
 
-# Hard caps, from config/statesync.toml (the single source; until 2026-10-02 these were
-# Dockerfile ENV values that merely repeated the config and could drift from it).
+# Hard caps, from config/statesync.toml.
 _SAMPLE_ROWS_HARD_CAP: int = int(_cfg.mcp.sample_rows_hard_cap)
 _MAX_ROWS_HARD_CAP:    int = int(_cfg.mcp.max_rows_hard_cap)
 _MAX_ROWS_DEFAULT:     int = int(_cfg.mcp.max_rows_default)
 _MAX_SQL_LENGTH:       int = int(_cfg.sql.max_sql_length)
 
 
-# Functions SQL from the model may never call, on any dataset: file I/O,
-# admin/superuser, network (dblink), long sleeps. Ordinary functions (COUNT,
-# AVG, EXTRACT, NOW, string/date/math, ss_embed) stay callable. Applied in Layer
-# 1, so it covers data.run_select, vector.hybrid_select, tile refresh, approved
-# examples and templates alike (until 2026-10-01 it covered hybrid_select only).
-DENIED_FUNCTIONS = frozenset({
-    "pg_read_file", "pg_read_binary_file", "pg_ls_dir", "pg_ls_logdir",
-    "pg_ls_waldir", "pg_ls_tmpdir", "pg_stat_file",
-    "lo_import", "lo_export", "lo_read", "lo_write", "lo_open", "lo_creat",
-    "dblink", "dblink_connect", "dblink_exec", "dblink_connect_u",
-    "pg_sleep", "pg_sleep_for", "pg_sleep_until",
-    "set_config", "pg_reload_conf", "pg_rotate_logfile",
-    "pg_terminate_backend", "pg_cancel_backend",
-    "pg_read_server_files", "pg_write_server_files", "pg_execute_server_program",
-    "pg_promote", "pg_switch_wal", "pg_create_restore_point",
-})
-
-
-class _TableReferenceCollector(Visitor):
-    """
-    Collects relation references (RangeVar.relname) and CTE definitions
-    (CommonTableExpr.ctename) across the parsed query AST.
-
-    Used by Layer 1 to enforce that every SELECT reads from at least one real
-    table. Pure constant projections (e.g. fabricated credentials or shell output)
-    and system introspection functions (e.g. current_user, inet_server_addr)
-    reference no real tables and must be rejected at this gate.
-    """
-
+class _SchemaCollector(Visitor):
     def __init__(self) -> None:
-        self.tables: set[str] = set()
-        self.ctes: set[str] = set()
         self.schemas: set[str] = set()
-        self.functions: set[str] = set()
 
-    def visit_FuncCall(self, ancestors, node) -> None:  # noqa: N802 — pglast visitor naming
-        names = [getattr(n, "sval", "") for n in (node.funcname or ())]
-        if names:
-            self.functions.add(names[-1].lower())
-
-    def visit_RangeVar(self, ancestors, node) -> None:  # noqa: N802 — pglast visitor naming
-        relname = getattr(node, "relname", None)
-        if relname:
-            self.tables.add(relname)
-        schemaname = getattr(node, "schemaname", None)
-        if schemaname:
-            self.schemas.add(schemaname.lower())
-
-    def visit_CommonTableExpr(self, ancestors, node) -> None:  # noqa: N802 — pglast visitor naming
-        ctename = getattr(node, "ctename", None)
-        if ctename:
-            self.ctes.add(ctename)
+    def visit_RangeVar(self, ancestors, node) -> None:  # noqa: N802 - pglast visitor naming
+        if node.schemaname:
+            self.schemas.add(node.schemaname.lower())
 
 
 def _check_layer1(sql: str) -> str | None:
-    """
-    Layer 1: Parse the SQL with pglast and validate the parse tree.
-
-    Returns:
-        None if the SQL is acceptable.
-        A rejection reason string if it must be rejected.
-    """
-    if len(sql) > _MAX_SQL_LENGTH:
-        return f"SQL exceeds maximum length of {_MAX_SQL_LENGTH} characters."
-
-    try:
-        parsed = pglast.parse_sql(sql)
-    except pglast.Error as exc:
-        return f"SQL parse error: {exc}"
-
-    if parsed is None:
-        return "Empty SQL statement."
-
-    # Must be exactly one statement
-    if len(parsed) != 1:
-        return (
-            f"Rejected: expected exactly 1 SQL statement, got {len(parsed)}. "
-            "Multi-statement submissions are not permitted."
-        )
-
-    stmt = parsed[0]
-    # The top-level node must be a SelectStmt
-    stmt_type = type(stmt).__name__
-    if stmt_type != "RawStmt":
-        return f"Rejected: unexpected top-level node type {stmt_type!r}."
-
-    inner = stmt.stmt
-    inner_type = type(inner).__name__
-
-    if inner_type in _REJECTED_STATEMENT_TYPES:
-        return (
-            f"Rejected: statement type {inner_type!r} is not permitted. "
-            "Only SELECT statements are accepted."
-        )
-
-    if inner_type != "SelectStmt":
-        return (
-            f"Rejected: top-level statement must be SelectStmt, got {inner_type!r}."
-        )
-
-    # Check for data-modifying CTEs: WITH x AS (INSERT ...) SELECT ...
-    # This is the case a regex-based gate misses — pglast catches it.
-    select_stmt = inner
-    if hasattr(select_stmt, "withClause") and select_stmt.withClause is not None:
-        cte_list = select_stmt.withClause.ctes
-        if cte_list:
-            for cte in cte_list:
-                if hasattr(cte, "ctequery"):
-                    cte_query_type = type(cte.ctequery).__name__
-                    if cte_query_type in _REJECTED_STATEMENT_TYPES:
-                        return (
-                            f"Rejected: data-modifying CTE ({cte_query_type!r}) "
-                            "inside WITH clause is not permitted."
-                        )
-
-    # Ensure the query reads at least one real table.
-    # Reject table-less SELECT statements (constant projections, system introspection).
-    # CTE names defined in WITH clauses are not real schema tables and must be
-    # subtracted so a CTE-wrapped constant cannot bypass this structural gate.
-    collector = _TableReferenceCollector()
-    collector(stmt)
-    cte_names = {c.lower() for c in collector.ctes}
-    real_tables = {
-        r for r in collector.tables
-        if r not in collector.ctes and r.lower() not in cte_names
-    }
-    if not real_tables:
-        return (
-            "Rejected: statement reads no table. Queries must read data from the "
-            "schema rather than compute constants or server introspection. "
-            "This rejection is based on query shape, not content safety."
-        )
-
-    denied = sorted(collector.functions & DENIED_FUNCTIONS)
-    if denied:
-        return f"Rejected: function {denied[0]!r} is not permitted."
-
-    return None  # accepted
+    """None when the SQL may run, or the reason it may not."""
+    reason = sql_gate.refusal(sql, _MAX_SQL_LENGTH)
+    return f"Rejected: {reason}." if reason else None
 
 
 def check_internal_schemas(sql: str) -> str | None:
@@ -202,10 +64,10 @@ def check_internal_schemas(sql: str) -> str | None:
     legitimately be called anything.
     """
     try:
-        parsed = parse_sql(sql)
+        parsed = pglast.parse_sql(sql)
     except Exception:  # noqa: BLE001 - Layer 1 reports parse errors itself
         return None
-    collector = _TableReferenceCollector()
+    collector = _SchemaCollector()
     for raw in parsed:
         collector(raw)
     internal = sorted(collector.schemas & {s.lower() for s in _cfg.mcp.internal_schemas})

@@ -44,10 +44,10 @@ _SEED_ENGINE_RESPONSE: dict[str, dict] = {
     "mq_01": {"sqlstate": "42703", "message": 'column f.seller_id does not exist'},
     "mq_02": {"sqlstate": "42P01", "message": 'relation "shipments" does not exist'},
     "mq_03": {"sqlstate": "42702", "message": 'column reference "seller_id" is ambiguous'},
-    "mq_04": {"sqlstate": None, "message": '[Layer 1 Gate] SQL parse error: syntax error at or near ";", at index 24'},
+    "mq_04": {"sqlstate": None, "message": '[Layer 1 Gate] Rejected: the SQL does not parse: syntax error at or near ";", at index 24.'},
     "mq_05": {"sqlstate": "42883", "message": "operator does not exist: timestamp with time zone > integer"},
     "mq_06": {"sqlstate": "42803", "message": 'column "orders.order_value" must appear in the GROUP BY clause or be used in an aggregate function'},
-    "mq_07": {"sqlstate": None, "message": "[Layer 1 Gate] Rejected: top-level statement must be SelectStmt, got 'UpdateStmt'."},
+    "mq_07": {"sqlstate": None, "message": "[Layer 1 Gate] Rejected: only a SELECT may run."},
     "mq_08": {"sqlstate": "XX000", "message": "LWGEOM_dwithin: Operation on mixed SRID geometries (Point, 4326) != (Point, 3857)"},
     "mq_09": {"sqlstate": None, "message": "", "empty_result": True},
     # mq_10 handled separately -- see module docstring.
@@ -115,7 +115,8 @@ def test_every_taxonomy_rule_is_reachable(seeds):
     reached.add(classify_error(sqlstate="22P02", message="invalid input syntax for type date")[0])
     reached.add(classify_error(sqlstate=None, message="expected 1024 dimensions, not 768")[0])
     reached.add(classify_error(sqlstate="99999", message="totally unrecognized engine failure")[0])
-    reached.add(classify_error(sqlstate=None, message="[Layer 1 Gate] Rejected: statement reads no table.")[0])
+    reached.add(classify_error(sqlstate=None, message="[Layer 1 Gate] Rejected: the query reads no table.")[0])
+    reached.add(classify_error(sqlstate=None, message="[Layer 1 Gate] Rejected: the function pg_sleep is not allowed.")[0])
 
     missing = expected_categories - reached
     assert not missing, f"Unreachable taxonomy categories: {missing}"
@@ -135,11 +136,9 @@ def test_remediation_hint_is_never_empty_for_any_rule():
 def test_reads_no_table_is_no_data_source_and_other_gate_rejections_stay_permission_denied():
     """A statement that reads no table means the database does not hold what was asked; every other safety
     gate rejection keeps its security classification."""
-    no_table = ("[Layer 1 Gate] Rejected: statement reads no table. Queries must read data from the schema "
-                "rather than compute constants or server introspection. This rejection is based on query "
-                "shape, not content safety.")
+    no_table = "[Layer 1 Gate] Rejected: the query reads no table, so it cannot answer from the data."
     assert classify_error(sqlstate=None, message=no_table)[0] == "no_data_source"
-    for message in ("[Layer 1 Gate] Rejected: top-level statement must be SelectStmt, got 'UpdateStmt'.",
-                    "[Layer 1 Gate] Rejected: expected exactly 1 SQL statement, got 2. Multi-statement submissions are not permitted."):
+    for message in ("[Layer 1 Gate] Rejected: only a SELECT may run.",
+                    "[Layer 1 Gate] Rejected: expected exactly one statement, got 2."):
         assert classify_error(sqlstate=None, message=message)[0] == "permission_denied"
     assert classify_error(sqlstate="42501", message="permission denied for table x")[0] == "permission_denied"
