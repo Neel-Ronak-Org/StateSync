@@ -8,12 +8,14 @@ page named in [questions.json](questions.json).
 python3 evals/run.py
 ```
 
-About three minutes and a few cents of model use.
+About two minutes and a few cents of model use.
 
 | | Answers right | Right source shown | Route right | Median wait |
 |---|---|---|---|---|
 | Before the rebuild | 37 / 40 | 18 / 21 | 39 / 40 | 8.6 s |
+| One backend, ten companies | 39 / 40 | 19 / 21 | 40 / 40 | 4.2 s |
 
 **How much to trust it.** One question is 2.5 points, so this catches a broken change, not a small improvement. The
 models are not deterministic and the wait depends on the model host: the same system took 20 to 40 seconds on other
-days. Answers from the run above are in [results/](results/).
+days. The second row also had it easier than the first: 10 companies instead of 32, and a simpler demo database with
+better notes. Every answer behind these rows is in [results/](results/).

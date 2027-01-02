@@ -4,6 +4,10 @@
 #   backend   everything that happens to a question
 #   parser    turns uploaded files into text, shut in on its own
 #   db        StateSync's own data: workspaces, conversations, documents (Postgres with pgvector)
+#   demo-db   plays a company's database, with public SEC figures. A real one would be somewhere else.
+#
+# The first start also loads the demo (backend/statesync/demo.py). To start empty instead, take out demo-db and the
+# two lines marked "demo".
 
 services:
   web:
@@ -18,10 +22,13 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgresql://statesync:statesync@db:5432/statesync
-    volumes: [secret_key:/data]
+    volumes:
+      - secret_key:/data
+      - ./demo/filings.jsonl.gz:/demo/filings.jsonl.gz:ro        # demo
     networks: [default, databases, files]
     depends_on:
       db: {condition: service_healthy}
+      demo-db: {condition: service_healthy}                      # demo
     restart: unless-stopped
 
   # Uploaded files are the most hostile input there is, and PDF readers have a long history of holes. So this
@@ -48,6 +55,14 @@ services:
       test: ["CMD-SHELL", "pg_isready -h localhost -U $$POSTGRES_USER"]
       interval: 2s
       retries: 30
+    restart: unless-stopped
+
+  demo-db:
+    image: postgres:16-alpine
+    environment: {POSTGRES_DB: demo, POSTGRES_USER: owner, POSTGRES_PASSWORD: owner}
+    volumes: ["./demo/database:/docker-entrypoint-initdb.d:ro"]
+    networks: [databases]
+    healthcheck: *postgres_ready
     restart: unless-stopped
 
 networks:

@@ -21,7 +21,7 @@ from statesync.problem import clean_text, invalid, limit_reached, not_found
 NAME_MAX = 60
 BUSINESS_CONTEXT_MAX = 4000
 TERM_MAX = 60
-TEXT_MAX = 400               # one note or definition
+TEXT_MAX = 500               # one note or definition
 QUESTION_MAX = 300
 DEFINITIONS_MAX = 200
 EXAMPLES_MAX = 500

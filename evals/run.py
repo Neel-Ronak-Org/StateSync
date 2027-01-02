@@ -45,8 +45,18 @@ class Api:
         with self.opener.open(request, timeout=300) as response:
             return json.loads(response.read() or b"{}")
 
-    def ask(self, question: str, session: str) -> dict:
-        return self.call("POST", "/ask", {"question": question, "workspace_id": self.workspace, "session_id": session})
+    def ask(self, question: str, session: str) -> tuple[dict, float]:
+        """The reply and how long it took. The app limits questions per minute, so this waits when told to."""
+        while True:
+            start = time.monotonic()
+            try:
+                turn = self.call("POST", "/ask", {"question": question, "workspace_id": self.workspace,
+                                                  "session_id": session})
+                return turn, time.monotonic() - start
+            except urllib.error.HTTPError as exc:
+                if exc.code != 429:
+                    raise
+                time.sleep(float(exc.headers.get("Retry-After", 5)))
 
 
 def run_one(api: Api, question: dict) -> dict:
@@ -55,9 +65,7 @@ def run_one(api: Api, question: dict) -> dict:
     try:
         if "after" in question:
             api.ask(question["after"], session)
-        start = time.monotonic()
-        turn = api.ask(question["question"], session)
-        seconds = time.monotonic() - start
+        turn, seconds = api.ask(question["question"], session)
         sources = [{"title": c["title"], "page": c["page"]} for c in turn["citations"] if c["kind"] == "passage"]
         result |= {"seconds": round(seconds, 1), "route": turn["route"], "answer": turn["answer"], "sources": sources,
                    "sql": turn["sql"], "correct": is_correct(question, turn["answer"], turn["rows"], turn["route"]),

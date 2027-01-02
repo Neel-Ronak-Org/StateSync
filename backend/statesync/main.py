@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from statesync import auth, company_db, db, settings
+from statesync import auth, company_db, db, demo, settings
 from statesync.api import ask, connections, library, workspaces
 from statesync.problem import Problem
 from statesync.store.library import fail_interrupted
@@ -25,6 +25,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     settings.check()
     await db.open_pool(settings.DATABASE_URL)
     await fail_interrupted()
+    await demo.load_if_new()
     yield
     await company_db.close_all()
     await db.close_pool()
