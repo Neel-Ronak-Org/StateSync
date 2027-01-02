@@ -26,8 +26,7 @@ THE RULES, enforced here rather than trusted from a caller:
 4. A workspace's data source must be in the MCP's own schema allowlist.
 5. Sizes are capped from config [workspaces].
 
-Failures are data ({"ok": False, "error": code, "message": text}), the same
-contract as tiles.manage. Codes: not_found, invalid, limit_reached.
+Failures are data ({"ok": False, "error": code, "message": text}). Codes: not_found, invalid, limit_reached.
 """
 
 from __future__ import annotations
@@ -59,7 +58,6 @@ _DESCRIPTION_SOURCES = frozenset({"ai", "owner"})
 _DEFINITION_SOURCES = frozenset({"ai", "owner"})
 
 
-_EXAMPLE_SOURCES = frozenset({"tile", "owner"})
 _SAMPLE_VALUE_MAX_CHARS = 80  # a sample value is a hint for the drafter, not data
 _STOPWORDS = frozenset(
     "the a an of in on for to and or is are was were by with what which how many much per "
@@ -477,12 +475,10 @@ async def _approve(tenant_id, principal_id, workspace_id=None, **_):
     return {"ok": True, "approved_columns": cols, "approved_definitions": defs, "workspace": view}
 
 
-async def _add_example(tenant_id, principal_id, workspace_id=None, question=None, sql=None, source="owner", **_):
+async def _add_example(tenant_id, principal_id, workspace_id=None, question=None, sql=None, **_):
     q = clean_text(question, int(cfg.workspaces.question_max_chars))
     if q is None or not isinstance(sql, str) or not sql.strip():
         return _fail("invalid", "An example needs a question and its SQL.")
-    if source not in _EXAMPLE_SOURCES:
-        return _fail("invalid", f"source must be one of {sorted(_EXAMPLE_SOURCES)}.")
     rejection = _check_layer1(sql)
     if rejection:
         return _fail("invalid", f"The example's SQL does not pass the SQL gate: {rejection}")
@@ -501,35 +497,8 @@ async def _add_example(tenant_id, principal_id, workspace_id=None, question=None
         await conn.execute(
             "INSERT INTO session_state.kb_examples (example_id, workspace_id, tenant_id, question, question_norm, "
             "sql_text, source) VALUES (%s, %s, %s, %s, %s, %s, %s)",
-            (example_id, workspace_id, tenant_id, q, norm, sql.strip(), source))
+            (example_id, workspace_id, tenant_id, q, norm, sql.strip(), "owner"))
     return {"ok": True, "example_id": example_id}
-
-
-async def add_pinned_example(tenant_id: str, principal_id: str, workspace_id: Any, question: str, sql: str,
-                             target_schema: str) -> dict[str, Any]:
-    """A pinned tile's answer as an approved example (tile_tools property 6). The workspace must be
-    the owner's AND use the dataset the answer came from: an example for another dataset's tables
-    would be shown to the wrong prompts and fail its check."""
-    async with get_history_connection() as conn:
-        owned = await _owned(conn, tenant_id, principal_id, workspace_id)
-    if owned is None:
-        return _fail("not_found", "No such workspace.")
-    if owned[1] != target_schema:
-        return _fail("invalid", f"This answer is from the {target_schema} dataset; the workspace uses {owned[1]}.")
-    # Pinning means "watch this", not "the earlier approval was wrong": an existing approved
-    # answer to the same question is kept unless its SQL is the same (then nothing changes).
-    async with get_history_connection() as conn:
-        existing = await (await conn.execute(
-            "SELECT example_id, sql_text FROM session_state.kb_examples "
-            "WHERE tenant_id = %s AND workspace_id = %s AND question_norm = %s",
-            (tenant_id, workspace_id, normalize_question(clean_text(question, int(cfg.workspaces.question_max_chars)) or "")),
-        )).fetchone()
-    if existing is not None:
-        if existing[1].strip() == (sql or "").strip():
-            return {"ok": True, "example_id": existing[0]}
-        return _fail("exists", "This question already has an approved answer with different SQL; it was kept.")
-    return await _add_example(tenant_id, principal_id, workspace_id=workspace_id, question=question, sql=sql,
-                              source="tile")
 
 
 async def _remove_example(tenant_id, principal_id, workspace_id=None, question=None, **_):

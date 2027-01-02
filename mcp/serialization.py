@@ -2,11 +2,7 @@
 mcp/serialization.py
 Postgres values as JSON-safe Python values.
 
-Shared by the JSON-RPC layer (every tool result) and by tile_tools, which
-stores a tile's rows as JSONB itself: those rows come straight from psycopg,
-so a NUMERIC arrives as Decimal and a timestamp as datetime, and json.dumps
-refuses both. Before this module that crashed every refresh of a tile with an
-amount or a time bucket in it.
+psycopg returns a NUMERIC as Decimal and a timestamp as datetime, and json.dumps refuses both.
 """
 
 from __future__ import annotations

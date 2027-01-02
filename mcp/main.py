@@ -9,7 +9,6 @@ language model) reaches data only by calling these tools over JSON-RPC 2.0 at PO
   vector.semantic_search                       the passages of a workspace's documents closest to a text
   history.*                                    conversations: append, read, check ownership, delete
   workspaces.manage, library.manage            workspaces and their knowledge; folders and uploaded documents
-  tiles.manage, dashboards.manage              answers pinned to dashboards
   audit.record                                 the per-person audit log
 
 Only the orchestrator may call /rpc: every request carries a shared service token (service_auth.py),
@@ -39,8 +38,6 @@ from tools.schema_tools import list_tables, describe_table
 from tools.data_tools import sample_rows, run_select
 from tools.vector_tools import semantic_search
 from serialization import to_json_safe
-from tools.tile_tools import manage as tiles_manage
-from tools.dashboard_tools import manage as dashboards_manage
 from tools.workspace_tools import manage as workspaces_manage
 from connections import close_all as close_external_connections
 from tools.library_tools import manage as library_manage
@@ -90,7 +87,7 @@ app = FastAPI(
 
 # ── JSON-RPC dispatch ─────────────────────────────────────────────────────────
 # mcp.tool_ceiling is the single source of truth; the env var remains an
-# explicit override. Raised 15 -> 20 for tiles.
+# explicit override.
 TOOL_CEILING = int(os.environ.get("TOOL_CEILING", cfg.mcp.tool_ceiling))
 
 _REGISTERED_TOOLS: dict[str, Any] = {
@@ -104,8 +101,6 @@ _REGISTERED_TOOLS: dict[str, Any] = {
     "history.check_session":    check_session,
     "history.get_turn_rows":    get_turn_rows,
     "history.list_sessions":    list_sessions,
-    "tiles.manage":             tiles_manage,
-    "dashboards.manage":        dashboards_manage,
     "workspaces.manage":        workspaces_manage,
     "library.manage":           library_manage,
     "history.delete_session":   delete_session,

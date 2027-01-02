@@ -29,7 +29,7 @@ test.describe('the library page', () => {
     await openLibrary(page)
     await expect(page).toHaveURL(/#\/library$/)
     await expect(page.getByRole('button', { name: 'Data sources', exact: true })).toHaveAttribute('aria-current', 'page')
-    await expect(page.getByRole('button', { name: 'Dashboards', exact: true })).not.toHaveAttribute('aria-current', 'page')
+    await expect(page.getByRole('button', { name: 'Ask', exact: true })).not.toHaveAttribute('aria-current', 'page')
     await expect(page.getByText(/^Databases and documents, added once\./)).toBeVisible()
     await expect(page.getByRole('heading', { name: 'No folders yet' })).toBeVisible()
   })

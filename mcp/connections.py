@@ -3,7 +3,7 @@ mcp/connections.py
 The owner's own Postgres.
 
 A saved connection's id, cn_<16 hex>, is used as a DATASET NAME wherever
-StateSync names a dataset (a workspace's target_schema, a tile's, a turn's).
+StateSync names a dataset (a workspace's target_schema, a turn's).
 Everything that already carries a dataset name therefore reaches the right
 database; only this module turns the name into a host and a schema, and only
 for the tenant that owns it.

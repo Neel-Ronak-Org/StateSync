@@ -8,13 +8,12 @@ describe('routes', () => {
     expect(routeFromHash('#/library/databases')).toBe('library')
     expect(hashFor('library')).toBe('#/library')
   })
-  it('keeps the older routes', () => {
-    expect(routeFromHash('#/chat')).toBe('ask')
+  it('knows a workspace', () => {
     expect(routeFromHash('#/workspaces/ws-1')).toBe('workspaces')
-    expect(routeFromHash('#/dashboard')).toBe('dashboards')
   })
-  it('opens on Ask', () => {
+  it('opens on Ask, and so do links to pages that no longer exist', () => {
     expect(routeFromHash('')).toBe('ask')
-    expect(routeFromHash('#/nowhere')).toBe('ask')
+    expect(routeFromHash('#/chat')).toBe('ask')
+    expect(routeFromHash('#/dashboards')).toBe('ask')
   })
 })

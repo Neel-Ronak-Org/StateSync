@@ -6,7 +6,7 @@ WHY THIS EXISTS. The routes decide two things the MCP cannot: WHO is asking
 (the authenticated principal, never a body field) and WHOSE WORDS a
 description or definition is (always "owner" through the API; a client cannot
 store text labelled as an AI draft, or pass an AI draft off as approved). The
-status mapping must match tiles and dashboards so the web app handles all
+status mapping must match the library so the web app handles all
 three the same way.
 """
 
@@ -138,7 +138,7 @@ def test_an_unreachable_mcp_is_503(setup):
     assert client.get("/workspaces").status_code == 503
 
 
-def test_a_thumbs_up_is_an_owner_example_for_the_authenticated_principal(setup):
+def test_a_thumbs_up_is_saved_for_the_signed_in_person_only(setup):
     harness, client = setup
     harness.result = {"ok": True, "example_id": "e1"}
     response = client.post("/workspaces/ws-1/examples", json={
@@ -147,7 +147,7 @@ def test_a_thumbs_up_is_an_owner_example_for_the_authenticated_principal(setup):
     assert response.status_code == 200 and response.json() == {"example_id": "e1"}
     assert harness.calls[-1] == {"principal_id": "p_test", "action": "add_example", "params": {
         "workspace_id": "ws-1", "question": "How many orders?",
-        "sql": "SELECT count(*) FROM olist.orders", "source": "owner"}}
+        "sql": "SELECT count(*) FROM olist.orders"}}
     assert harness.audit_log[-1]["detail"] == "workspaces:add_example workspace=ws-1"
 
 

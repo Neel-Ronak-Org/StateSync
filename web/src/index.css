@@ -179,39 +179,6 @@
   to { background-position: 200% 0; }
 }
 
-/* A tile whose value changed on refresh: one soft primary ring, then gone. */
-@keyframes tile-flash {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 55%, transparent); }
-  100% { box-shadow: 0 0 0 10px transparent; }
-}
-.tile-flash {
-  animation: tile-flash 1.2s ease-out 1;
-}
-
-/* Dotted guides behind the grid in edit mode: a pattern, not decoration. */
-.grid-guides {
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--muted-foreground) 35%, transparent) 1px, transparent 1.5px);
-  background-size: 24px 24px;
-}
-
-/* react-grid-layout, themed: the drop placeholder and resize handles. */
-.react-grid-item.react-grid-placeholder {
-  background: color-mix(in srgb, var(--primary) 18%, transparent) !important;
-  border: 1px dashed var(--primary);
-  border-radius: calc(var(--radius) * 1.4);
-  opacity: 1 !important;
-}
-.react-grid-item > .react-resizable-handle {
-  opacity: 0;
-  transition: opacity 150ms ease-out;
-}
-.dashboard-editing .react-grid-item > .react-resizable-handle {
-  opacity: 1;
-}
-.dark .react-grid-item > .react-resizable-handle::after {
-  border-color: var(--muted-foreground);
-}
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

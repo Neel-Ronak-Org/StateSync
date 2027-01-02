@@ -27,7 +27,7 @@ metric and year), and searches FinanceBench's 84 filings (10-Ks and others): 44,
 
 **Click:** Workspaces → **SEC filings**. It opens on the **Overview**.
 
-- **Sidebar:** "Two groups. *Use*: Ask and Dashboards. *Set up*: Workspaces, and Data sources, where databases
+- **Sidebar:** "Two groups. *Use*: Ask. *Set up*: Workspaces, and Data sources, where databases
   and documents are added once."
 - **Overview** tab: "A workspace is one business. These five steps are everything it answers from: this
   database, these documents, the owner's description, the approved table notes, and approved answers. Each has

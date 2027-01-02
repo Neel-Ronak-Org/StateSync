@@ -17,7 +17,7 @@ checks and parses in a sandboxed child process). Only text the parser returns
 reaches the chunker. Ingestion continues after the response (202): the document
 is `processing` until the background job marks it `ready` or `failed`.
 
-Statuses, as for tiles, dashboards and workspaces (tile_render.error_status):
+Statuses, as for workspaces (error_status.py):
    - 404 (not_found) for a folder, document or workspace that does not exist or is someone else's;
    - 422 (invalid) for a blank or duplicate name, or a file the parser rejects;
    - 409 (limit_reached) when a quota is used up;
@@ -42,7 +42,7 @@ from config_loader import cfg
 from datasets import is_connection_dataset  # noqa: F401 - re-exported for main.py
 from library_ingest import IngestTasks, ingest, safe_filename, title_from_filename
 from mcp_client import MCPSession, library_manage
-from tile_render import error_status
+from error_status import error_status
 
 logger = logging.getLogger(__name__)
 

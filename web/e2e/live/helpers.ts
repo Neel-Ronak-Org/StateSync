@@ -46,12 +46,11 @@ export async function signIn(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Sign in to StateSync' })).toBeVisible()
   await page.getByLabel('API token').fill(devToken())
   await page.getByRole('button', { name: 'Sign in' }).click()
-  // The home is the dashboards page (Phase 2b).
-  await expect(page.getByRole('button', { name: 'Dashboards', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('button', { name: 'Ask', exact: true })).toHaveAttribute('aria-current', 'page')
 }
 
 /** Go to a page through the rail. */
-export async function openPage(page: Page, name: 'Dashboards' | 'Ask'): Promise<void> {
+export async function openPage(page: Page, name: 'Ask' | 'Workspaces' | 'Data sources'): Promise<void> {
   await page.getByRole('button', { name, exact: true }).click()
   await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute('aria-current', 'page')
 }

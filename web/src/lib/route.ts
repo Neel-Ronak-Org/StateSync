@@ -1,16 +1,14 @@
 /**
- * Hash routes (web/DESIGN.md §4): #/ask (the home), #/dashboards, #/workspaces[/id] and #/library[/databases]
- * (shown as "Data sources"). Links from the Phase 2 app (#/dashboard, #/chat) still land in the right place.
+ * Hash routes (web/DESIGN.md §4): #/ask (the home), #/workspaces[/id] and #/library[/databases]
+ * (shown as "Data sources"). Anything else, such as an old link to a dashboard, opens Ask.
  */
 
-export type AppRoute = 'dashboards' | 'ask' | 'workspaces' | 'library'
+export type AppRoute = 'ask' | 'workspaces' | 'library'
 
 export function routeFromHash(hash: string): AppRoute {
   const path = hash.replace(/^#\/?/, '').split('/')[0]
-  if (path === 'ask' || path === 'chat') return 'ask'
   if (path === 'workspaces') return 'workspaces'
   if (path === 'library') return 'library'
-  if (path === 'dashboards' || path === 'dashboard') return 'dashboards'
   return 'ask'
 }
 

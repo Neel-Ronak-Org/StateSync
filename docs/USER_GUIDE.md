@@ -9,8 +9,8 @@ change it. For how it works inside, see [ARCHITECTURE.md](ARCHITECTURE.md).
 Data sources (added once)              Workspace (one per business)               Use
 ──────────────────────────             ─────────────────────────────              ─────────────
 Databases ── a read-only login ──┐     1. Database      (one of them)      ┐
-                                 ├──▶  2. Documents     (any folders)      ├──▶  Ask  ──▶  Dashboards
-Documents ── folders of files ───┘     3. About the business (your words)  │     (pin an answer)
+                                 ├──▶  2. Documents     (any folders)      ├──▶  Ask
+Documents ── folders of files ───┘     3. About the business (your words)  │
                                        4. Table and column notes (approved)│
                                        5. Approved answers (thumbs-up)     ┘
 ```
@@ -19,14 +19,13 @@ Documents ── folders of files ───┘     3. About the business (your w
   folder of documents. You add each one once.
 - A **workspace** is one business. It uses **one database** and **any number of document folders**, plus what
   you tell StateSync about that business. Every question is asked *in* a workspace and uses exactly these.
-- **Ask** is where questions are asked; **Dashboards** keep answers you pinned, re-running them on a schedule.
+- **Ask** is where questions are asked.
 
 ## Where everything is (the sidebar)
 
 | Sidebar | Holds | You go here to |
 |---|---|---|
 | **Ask** (the home page) | conversations, one workspace at a time (the *Workspace:* menu at the top right) | ask questions, read answers, open the **Inspector** (the flow icon under an answer) |
-| **Dashboards** | dashboards of the chosen workspace | see pinned answers, rename or delete dashboards |
 | **Workspaces** | one card per business | set up or change a workspace |
 | **Data sources** | **Databases** tab and **Documents** tab | add a database, upload or delete documents, make folders |
 

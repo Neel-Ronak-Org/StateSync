@@ -238,10 +238,8 @@ class RateLimiter:
     numeric constants.
 
     Two instances, two budgets: routes that run the
-    model share the tight one; everything else (reads, tile and dashboard
-    edits, polling) has its own, larger one, so a live dashboard refreshing
-    itself cannot lock its owner out of asking a question, and a burst of
-    questions cannot lock them out of their dashboard.
+    model share the tight one; everything else (reads, edits,
+    polling) has its own, larger one, so neither can lock a person out of the other.
     """
 
     def __init__(self, max_requests_key: str = "rate_limit_max_requests") -> None:
@@ -283,7 +281,7 @@ class RateLimiter:
             self._windows[principal_id] = (window_start, count + 1)
 
 
-# Routes that run the model (/query; the dashboard builder).
+# Routes that run the model (/query; a workspace's setup).
 rate_limiter = RateLimiter("rate_limit_max_requests")
 # Every other authenticated route.
 read_rate_limiter = RateLimiter("read_rate_limit_max_requests")

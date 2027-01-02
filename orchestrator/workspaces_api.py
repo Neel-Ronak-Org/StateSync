@@ -16,7 +16,7 @@ This layer authenticates the caller and forwards who they are; ownership, limits
 examples are enforced in the MCP's workspaces.manage (mcp/tools/workspace_tools.py). Text written through
 these routes is stored as the owner's; AI drafts are written only by the draft job here.
 
-Statuses, as for tiles and dashboards (tile_render.error_status):
+Statuses (error_status.py):
    - 404 (not_found) for a workspace, definition or run that does not exist or is someone else's;
    - 422 (invalid) for a blank name, an unknown dataset, or malformed items;
    - 409 (limit_reached) when a quota is used up;
@@ -35,7 +35,7 @@ from pydantic import BaseModel, ConfigDict
 from auth import Principal
 from llm.provider import get_agent_llm
 from mcp_client import MCPSession, workspaces_manage
-from tile_render import error_status
+from error_status import error_status
 from workspace_setup import SetupJob, SetupRegistry, new_job, run_draft
 
 logger = logging.getLogger(__name__)
@@ -215,7 +215,7 @@ def register_workspace_routes(app: Any, require_principal: Any, audit: Any, requ
                           principal: Principal = Depends(require_principal)) -> dict[str, Any]:
         # A thumbs-up is the owner's word; the MCP runs the SQL through the gate and caps the count.
         result = await _execute(principal, request, "add_example", f"/workspaces/{workspace_id}/examples",
-                                workspace_id=workspace_id, question=body.question, sql=body.sql, source="owner")
+                                workspace_id=workspace_id, question=body.question, sql=body.sql)
         return {"example_id": result["example_id"]}
 
     @app.delete("/workspaces/{workspace_id}/examples", tags=["workspaces"])

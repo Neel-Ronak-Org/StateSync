@@ -7,7 +7,7 @@ the API on 8090), so the browser sends a CORS preflight before any PUT, PATCH
 or DELETE. A method missing from CORSMiddleware's allow_methods is refused
 there (400 "Disallowed CORS method") and the call never happens -- but only
 in a real browser: the server-side tests and the mocked Playwright suite never
-send a preflight. That is how saving a dashboard layout (PUT, Phase 2b) shipped
+send a preflight. That is how saving a dashboard layout (PUT, since removed) shipped
 broken while every test passed; found in Phase 3 when the workspace routes
 added more PUTs. This test reads the route decorators and the CORS list from
 the source, so a new route method cannot be forgotten again.

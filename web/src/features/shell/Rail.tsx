@@ -1,4 +1,4 @@
-import { Boxes, Code2, Database, LayoutDashboard, LogOut, MessageSquare, SunMoon, type LucideIcon } from 'lucide-react'
+import { Boxes, Code2, Database, LogOut, MessageSquare, SunMoon, type LucideIcon } from 'lucide-react'
 import { motion } from 'motion/react'
 
 import {
@@ -36,7 +36,6 @@ const NAV: { group: string; items: NavItem[] }[] = [
     group: 'Use',
     items: [
       { route: 'ask', label: 'Ask', hint: 'Questions and answers', icon: MessageSquare },
-      { route: 'dashboards', label: 'Dashboards', hint: 'Pinned answers', icon: LayoutDashboard },
     ],
   },
   {

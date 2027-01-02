@@ -116,8 +116,6 @@ def test_examples_must_pass_the_sql_gate():
     bad = _manage("add_example", principal_id="p", workspace_id="w", question="q", sql="DELETE FROM olist.orders")
     assert bad["error"] == "invalid" and "SQL gate" in bad["message"]
     assert _manage("add_example", principal_id="p", workspace_id="w", question=" ", sql="SELECT 1")["error"] == "invalid"
-    assert _manage("add_example", principal_id="p", workspace_id="w", question="q", sql="SELECT 1",
-                   source="model")["error"] == "invalid"
 
 
 def test_verdicts_are_restricted():

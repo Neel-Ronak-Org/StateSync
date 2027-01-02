@@ -1,12 +1,8 @@
 /**
- * A stand-in orchestrator for the mocked browser suite.
- *
- * It mirrors the real API's shapes and rules (web/src/api/types.ts,
- * orchestrator/main.py, orchestrator/tiles_api.py): bearer auth on everything
- * but /health, turn numbers assigned per session, docs-only answers not
- * pinnable (422), tile ownership by construction, interval bounds (422),
- * rate limits (429 + Retry-After). Tests drive it directly (failNext,
- * setTileState) to reach states the real stack only produces rarely.
+ * A stand-in for the backend in the mocked browser suite. It mirrors the real API's shapes and rules
+ * (web/src/api/types.ts, orchestrator/main.py): sign-in on everything but /health, turn numbers assigned per
+ * session, rate limits (429 + Retry-After). Tests drive it directly (failNext, nextChart, ...) to reach states
+ * the real stack only produces rarely.
  */
 
 import type { Page, Route } from '@playwright/test'
@@ -20,26 +16,6 @@ export const API = 'http://localhost:8090'
 const SCHEMA_URL = 'https://vega.github.io/schema/vega-lite/v5.json'
 
 type Row = Record<string, unknown>
-
-export type VizKindName =
-  | 'kpi'
-  | 'kpi_trend'
-  | 'line'
-  | 'area'
-  | 'bar'
-  | 'hbar'
-  | 'donut'
-  | 'breakdown'
-  | 'heatmap'
-  | 'scatter'
-  | 'table'
-
-export interface TileLayout {
-  x: number
-  y: number
-  w: number
-  h: number
-}
 
 interface StoredTurn {
   turn_index: number
@@ -57,40 +33,6 @@ interface StoredTurn {
   sql_rows_count: number | null
   target_schema: string | null
   detail?: Json | null
-}
-
-export interface Tile {
-  tile_id: string
-  dashboard_id: string
-  target_schema: string
-  viz: VizKindName | null
-  layout: TileLayout | null
-  title: string
-  state: 'ok' | 'needs_review' | 'error'
-  version: number
-  refresh_interval_s: number
-  created_at: string
-  updated_at: string
-  sql: string
-  chart: Record<string, unknown> | null
-  columns: string[] | null
-  schemas: string[]
-  source: { session_id: string; turn_index: number }
-  result: { rows: Row[]; row_count: number; truncated: boolean; computed_at: string; version: number } | null
-  stale: boolean
-  last_error: string | null
-  error_at: string | null
-  versions: { version: number; created_at: string; source: { session_id: string; turn_index: number } }[]
-}
-
-export interface Dashboard {
-  dashboard_id: string
-  name: string
-  target_schema: string
-  position: number
-  tile_count: number
-  created_at: string
-  updated_at: string
 }
 
 interface Canned {
@@ -204,8 +146,6 @@ export function cannedAnswer(question: string): Canned {
 export class MockApi {
   readonly queries: Record<string, unknown>[] = []
   readonly sessions = new Map<string, StoredTurn[]>()
-  readonly tiles = new Map<string, Tile>()
-  readonly dashboards = new Map<string, Dashboard>()
   /** Workspaces (Phase 3): mock-workspaces.ts. */
   readonly workspaces = new WorkspaceMock()
   /** The document library (Phase 3c slice 5): mock-library.ts. */
@@ -229,10 +169,7 @@ export class MockApi {
   nextAnswer: string | null = null
   /** Fields merged over the next /query's state_trace (route, front_door, calls, subtasks…); cleared after use. */
   nextTrace: Json | null = null
-  readonly tileCalls: string[] = []
   private clock = Date.parse('2026-09-27T10:00:00Z')
-  private tileSeq = 0
-  private dashSeq = 0
 
   constructor() {
     this.connections.workspaceIdsFor = (id) =>
@@ -293,45 +230,8 @@ export class MockApi {
     ])
   }
 
-  createDashboard(name: string, targetSchema = 'public'): Dashboard {
-    this.dashSeq += 1
-    const id = `dash-${this.dashSeq}`
-    const at = this.now()
-    const existing = [...this.dashboards.values()].filter((d) => d.target_schema === targetSchema)
-    const dashboard: Dashboard = {
-      dashboard_id: id,
-      name,
-      target_schema: targetSchema,
-      position: existing.length,
-      tile_count: 0,
-      created_at: at,
-      updated_at: at,
-    }
-    this.dashboards.set(id, dashboard)
-    return dashboard
-  }
-
-  private toDashboardDto(d: Dashboard): Dashboard {
-    const count = [...this.tiles.values()].filter((t) => t.dashboard_id === d.dashboard_id).length
-    return { ...d, tile_count: count }
-  }
-
   failNext(path: string, status: number, detail: string, headers?: Record<string, string>): void {
     this.failures.set(path, { status, detail, headers })
-  }
-
-  setTileState(tileId: string, state: Tile['state'], lastError: string | null = null): void {
-    const tile = this.tiles.get(tileId)
-    if (!tile) throw new Error(`no tile ${tileId}`)
-    tile.state = state
-    tile.last_error = lastError
-    tile.error_at = lastError ? this.now() : null
-  }
-
-  setTileChart(tileId: string, chart: Record<string, unknown> | null): void {
-    const tile = this.tiles.get(tileId)
-    if (!tile) throw new Error(`no tile ${tileId}`)
-    tile.chart = chart
   }
 
   async install(page: Page): Promise<void> {
@@ -457,8 +357,6 @@ export class MockApi {
         return this.json(route, 200, { deleted: sessionId, deleted_turns })
       }
     }
-    if (path.startsWith('/dashboards')) return this.dashboardsRoute(route, method, path, url, body)
-    if (path.startsWith('/tiles')) return this.tilesRoute(route, method, path, url, body)
     if (path === '/library/connections' || path.startsWith('/library/connections/')) {
       return this.connections.handle(route, method, path, body, (r, status, b) => this.json(r, status, b))
     }
@@ -588,226 +486,5 @@ export class MockApi {
       detail: { state_trace: { ...response.state_trace, sql_rows: [] }, citations: response.citations, latency_ms: response.latency_ms },
     })
     return this.json(route, 200, response)
-  }
-
-  private makeTile(
-    turn: StoredTurn,
-    sessionId: string,
-    dashboardId: string,
-    targetSchema: string,
-    title?: string,
-    interval?: number,
-    viz?: VizKindName | null,
-    layout?: TileLayout | null,
-  ): Tile {
-    const at = this.now()
-    this.tileSeq += 1
-    const rows = turn.sql_rows_preview ?? []
-    const chart = turn.chart ? { ...turn.chart, data: { values: rows } } : null
-    return {
-      tile_id: `tile-${this.tileSeq}`,
-      dashboard_id: dashboardId,
-      target_schema: targetSchema,
-      viz: viz ?? null,
-      layout: layout ?? null,
-      title: title || turn.raw_query,
-      state: 'ok',
-      version: 1,
-      refresh_interval_s: interval ?? 3600,
-      created_at: at,
-      updated_at: at,
-      sql: turn.executed_sql ?? '',
-      chart,
-      columns: turn.sql_columns,
-      schemas: [targetSchema],
-      source: { session_id: sessionId, turn_index: turn.turn_index },
-      result: { rows, row_count: rows.length, truncated: false, computed_at: at, version: 1 },
-      stale: false,
-      last_error: null,
-      error_at: null,
-      versions: [{ version: 1, created_at: at, source: { session_id: sessionId, turn_index: turn.turn_index } }],
-    }
-  }
-
-  private dashboardsRoute(route: Route, method: string, path: string, url: URL, body: Record<string, unknown>) {
-    this.tileCalls.push(`${method} ${path}`)
-
-    let m = path.match(/^\/dashboards\/([^/]+)\/layout$/)
-    if (m && method === 'PUT') {
-      const id = decodeURIComponent(m[1])
-      const dashboard = this.dashboards.get(id)
-      if (!dashboard) return this.json(route, 404, { detail: 'No such dashboard.' })
-      const items = (body.items as { tile_id: string; x: number; y: number; w: number; h: number }[]) ?? []
-      for (const item of items) {
-        const tile = this.tiles.get(item.tile_id)
-        if (!tile || tile.dashboard_id !== id) {
-          return this.json(route, 404, { detail: 'Tile not found on this dashboard.' })
-        }
-      }
-      for (const item of items) {
-        const tile = this.tiles.get(item.tile_id)!
-        tile.layout = { x: item.x, y: item.y, w: item.w, h: item.h }
-        tile.updated_at = this.now()
-      }
-      return this.json(route, 200, { dashboard_id: id, updated: items.length })
-    }
-
-    if (path === '/dashboards') {
-      if (method === 'GET') {
-        const schema = url.searchParams.get('schema')
-        let list = [...this.dashboards.values()]
-        if (schema) list = list.filter((d) => d.target_schema === schema)
-        list.sort((a, b) => a.position - b.position)
-        return this.json(route, 200, { dashboards: list.map((d) => this.toDashboardDto(d)) })
-      }
-      if (method === 'POST') {
-        if (typeof body.name !== 'string' || !body.name.trim()) {
-          return this.json(route, 422, { detail: 'name must not be blank.' })
-        }
-        const targetSchema = String(body.target_schema ?? 'public')
-        const dashboard = this.createDashboard(body.name.trim(), targetSchema)
-        return this.json(route, 201, { dashboard: this.toDashboardDto(dashboard) })
-      }
-    }
-
-    m = path.match(/^\/dashboards\/([^/]+)$/)
-    if (m) {
-      const id = decodeURIComponent(m[1])
-      const dashboard = this.dashboards.get(id)
-      if (!dashboard) return this.json(route, 404, { detail: 'No such dashboard.' })
-
-      if (method === 'PATCH') {
-        if (typeof body.name === 'string') {
-          if (!body.name.trim()) return this.json(route, 422, { detail: 'name must not be blank.' })
-          dashboard.name = body.name.trim()
-        }
-        dashboard.updated_at = this.now()
-        return this.json(route, 200, { dashboard: this.toDashboardDto(dashboard) })
-      }
-
-      if (method === 'DELETE') {
-        this.dashboards.delete(id)
-        for (const [tileId, tile] of this.tiles.entries()) {
-          if (tile.dashboard_id === id) {
-            this.tiles.delete(tileId)
-          }
-        }
-        return this.json(route, 200, { deleted: id })
-      }
-    }
-
-    return this.json(route, 404, { detail: 'Not Found' })
-  }
-
-  private tilesRoute(route: Route, method: string, path: string, url: URL, body: Record<string, unknown>) {
-    this.tileCalls.push(`${method} ${path}`)
-    if (path === '/tiles' && method === 'GET') {
-      const dashboardId = url.searchParams.get('dashboard_id')
-      if (dashboardId) {
-        if (!this.dashboards.has(dashboardId)) {
-          return this.json(route, 404, { detail: 'No such dashboard.' })
-        }
-        const tiles = [...this.tiles.values()].filter((t) => t.dashboard_id === dashboardId)
-        return this.json(route, 200, { tiles })
-      }
-      return this.json(route, 200, { tiles: [...this.tiles.values()] })
-    }
-    if (path === '/tiles' && method === 'POST') {
-      const sessionId = String(body.session_id ?? '')
-      const turn = (this.sessions.get(sessionId) ?? []).find((t) => t.turn_index === Number(body.turn_index))
-      if (!turn) return this.json(route, 404, { detail: 'No such conversation turn.' })
-      if (!turn.executed_sql) return this.json(route, 422, { detail: 'Only answers computed from the database can be pinned.' })
-      const targetSchema = turn.target_schema ?? 'public'
-      let dashboardId = body.dashboard_id as string | undefined
-      if (dashboardId) {
-        const d = this.dashboards.get(dashboardId)
-        if (!d) return this.json(route, 404, { detail: 'No such dashboard.' })
-        if (d.target_schema !== targetSchema) return this.json(route, 422, { detail: 'Dashboard schema differs.' })
-      } else {
-        let d = [...this.dashboards.values()].find((x) => x.target_schema === targetSchema)
-        if (!d) {
-          d = this.createDashboard('Overview', targetSchema)
-        }
-        dashboardId = d.dashboard_id
-      }
-      const tile = this.makeTile(
-        turn,
-        sessionId,
-        dashboardId,
-        targetSchema,
-        body.title as string | undefined,
-        body.refresh_interval_s as number | undefined,
-        (body.viz as VizKindName) ?? null,
-        (body.layout as TileLayout) ?? null,
-      )
-      this.tiles.set(tile.tile_id, tile)
-      return this.json(route, 201, { tile })
-    }
-    const m = path.match(/^\/tiles\/([^/]+)(\/(refresh|replace|confirm))?$/)
-    const tile = m ? this.tiles.get(decodeURIComponent(m[1])) : undefined
-    if (!m || !tile) return this.json(route, 404, { detail: 'No such tile.' })
-    const action = m[3]
-    if (method === 'GET' && !action) return this.json(route, 200, { tile })
-    if (method === 'DELETE' && !action) {
-      this.tiles.delete(tile.tile_id)
-      return this.json(route, 200, { deleted: tile.tile_id })
-    }
-    if (method === 'PATCH' && !action) {
-      const interval = body.refresh_interval_s
-      if (interval !== undefined && (typeof interval !== 'number' || interval < 30 || interval > 604800)) {
-        return this.json(route, 422, { detail: 'refresh_interval_s must be a whole number of seconds between 30 and 604800.' })
-      }
-      if (typeof body.title === 'string') {
-        if (!body.title.trim()) return this.json(route, 422, { detail: 'title must not be blank.' })
-        tile.title = body.title.trim()
-      }
-      if (typeof interval === 'number') tile.refresh_interval_s = interval
-      if (body.viz !== undefined) {
-        tile.viz = body.viz === 'auto' ? null : (body.viz as VizKindName)
-      }
-      if (body.dashboard_id !== undefined) {
-        const targetDash = this.dashboards.get(String(body.dashboard_id))
-        if (!targetDash) return this.json(route, 404, { detail: 'No such dashboard.' })
-        if (targetDash.target_schema !== tile.target_schema) {
-          return this.json(route, 422, { detail: 'Cannot move tile to dashboard with different target_schema.' })
-        }
-        tile.dashboard_id = targetDash.dashboard_id
-        tile.layout = null
-      }
-      tile.updated_at = this.now()
-      return this.json(route, 200, { tile })
-    }
-    if (method === 'POST' && action === 'refresh') {
-      if (tile.state !== 'needs_review' && tile.result) {
-        tile.result = { ...tile.result, computed_at: this.now() }
-        tile.state = 'ok'
-        tile.last_error = null
-      }
-      return this.json(route, 200, { tile })
-    }
-    if (method === 'POST' && action === 'replace') {
-      const sessionId = String(body.session_id ?? '')
-      const turn = (this.sessions.get(sessionId) ?? []).find((t) => t.turn_index === Number(body.turn_index))
-      if (!turn) return this.json(route, 404, { detail: 'No such conversation turn.' })
-      tile.version += 1
-      tile.source = { session_id: sessionId, turn_index: turn.turn_index }
-      tile.sql = turn.executed_sql ?? ''
-      const rows = turn.sql_rows_preview ?? []
-      tile.chart = turn.chart ? { ...turn.chart, data: { values: rows } } : null
-      tile.columns = turn.sql_columns
-      tile.state = 'ok'
-      tile.versions.push({ version: tile.version, created_at: this.now(), source: tile.source })
-      tile.result = { rows, row_count: rows.length, truncated: false, computed_at: this.now(), version: tile.version }
-      tile.updated_at = this.now()
-      return this.json(route, 200, { tile })
-    }
-    if (method === 'POST' && action === 'confirm') {
-      tile.version += 1
-      tile.state = 'ok'
-      tile.versions.push({ version: tile.version, created_at: this.now(), source: tile.source })
-      if (tile.result) tile.result = { ...tile.result, computed_at: this.now(), version: tile.version }
-      return this.json(route, 200, { tile })
-    }
-    return this.json(route, 404, { detail: 'Not Found' })
   }
 }

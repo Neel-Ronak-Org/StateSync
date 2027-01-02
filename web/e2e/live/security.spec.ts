@@ -58,12 +58,11 @@ test('the browser refuses eval and the Function constructor on the served page',
   expect(outcome).toEqual({ eval: 'EvalError', newFunction: 'EvalError' })
 })
 
-test('signing in, the dashboards and Ask raise no CSP violation', async ({ page }) => {
+test('signing in, the pages raise no CSP violation', async ({ page }) => {
   const violations = await watchCsp(page)
   await signIn(page)
-  await page.waitForTimeout(3000) // let the dashboard draw its charts
   await openPage(page, 'Ask')
-  await openPage(page, 'Dashboards')
+  await openPage(page, 'Workspaces')
   expect(await violations()).toEqual([])
 })
 
